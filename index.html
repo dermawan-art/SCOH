@@ -4823,12 +4823,24 @@ function generateOfficialRefillFormHTML(rec){
   </table>
  </div>`;
 }
-</script><script>
+</script>
+<script>
 (function() {
+  // 1. Otomatis sembunyikan semua tombol bertuliskan "Kirim ke Admin"
+  function sembunyikanTombolAdmin() {
+    document.querySelectorAll('button, a').forEach(el => {
+      if (el.textContent && el.textContent.includes('Kirim ke Admin')) {
+        el.style.display = 'none';
+      }
+    });
+  }
+  sembunyikanTombolAdmin();
+  window.addEventListener('DOMContentLoaded', sembunyikanTombolAdmin);
+
+  // 2. Sinkronisasi otomatis ke Cloudflare KV setiap kali data disimpan
   const simpanAsli = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function(key, value) {
     simpanAsli(key, value);
-    // Otomatis kirim ke Cloudflare setiap kali ada data laporan disimpan
     if (key.includes("records") || key.includes("p3k_") || key.includes("wellness") || key.includes("fatigue")) {
       fetch("/api/kirim", {
         method: "POST",
@@ -4839,6 +4851,7 @@ function generateOfficialRefillFormHTML(rec){
   };
 })();
 </script>
+
 
 </body>
 </html>
