@@ -4823,6 +4823,22 @@ function generateOfficialRefillFormHTML(rec){
   </table>
  </div>`;
 }
+</script><script>
+(function() {
+  const simpanAsli = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, value) {
+    simpanAsli(key, value);
+    // Otomatis kirim ke Cloudflare setiap kali ada data laporan disimpan
+    if (key.includes("records") || key.includes("p3k_") || key.includes("wellness") || key.includes("fatigue")) {
+      fetch("/api/kirim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: key, value: value })
+      }).catch(err => console.error("Gagal sinkronisasi ke cloud:", err));
+    }
+  };
+})();
 </script>
+
 </body>
 </html>
