@@ -1,0 +1,39 @@
+name: Update Riwayat README
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode repositori
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Tulis riwayat perubahan ke README
+        run: |
+          python3 -c '
+          import subprocess, re
+          log = subprocess.check_output(["git", "log", "-n", "5", "--pretty=format:- **%ad** — %s", "--date=short"]).decode("utf-8")
+          with open("README.md", "r", encoding="utf-8") as f:
+              content = f.read()
+          new_content = re.sub(r"<!-- START_COMMITS -->.*<!-- END_COMMITS -->", f"<!-- START_COMMITS -->\n{log}\n<!-- END_COMMITS -->", content, flags=re.DOTALL)
+          with open("README.md", "w", encoding="utf-8") as f:
+              f.write(new_content)
+          '
+
+      - name: Simpan pembaruan README
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@://github.com"
+          git add README.md
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update riwayat perubahan otomatis" && git push)
