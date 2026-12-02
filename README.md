@@ -30,5 +30,8 @@ Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara 
 - **Via GitHub (Otomatis):** Edit atau unggah pembaruan kode langsung ke repositori GitHub ini, lalu lakukan *Commit changes*. Jika repositori sudah terhubung ke Cloudflare, sistem akan otomatis melakukan *build* dan memperbarui tampilan web.
 - **Via Terminal (Manual):** Setelah mengubah kode di perangkat lokal, jalankan perintah `npx wrangler deploy` untuk langsung menerapkan pembaruan ke server Cloudflare.
 
-## Riwayat Pembaruan (Changelog)
-- **v1.0.0** — Rilis awal sistem monitoring dengan halaman utama (`index.html`), dashboard kontrol (`dashboard.html`), dan integrasi *backend* Cloudflare Workers (`worker.js`).
+## Riwayat Pembaruan (Otomatis)
+<!-- START_COMMITS -->
+- Belum ada riwayat otomatis.
+<!-- END_COMMITS -->
+
