@@ -2,7 +2,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Kunci halaman jika membuka /dashboard atau /dashboard.html
+    // Kunci akses ke file dashboard.html
     if (url.pathname === "/dashboard" || url.pathname === "/dashboard.html") {
       const authHeader = request.headers.get("Authorization");
 
@@ -26,7 +26,7 @@ export default {
       });
     }
 
-    // Halaman lain (index.html) bebas dibuka publik
+    // Halaman index.html bebas dibuka karyawan
     return env.ASSETS.fetch(request);
   },
 };
