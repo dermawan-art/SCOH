@@ -1,25 +1,34 @@
-# Nama Proyek Anda
+# Sistem Monitoring Web
 
-Deskripsi singkat mengenai fungsi utama aplikasi atau proyek pada repositori ini.
+Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara *real-time* melalui antarmuka dashboard yang didukung oleh Cloudflare Workers.
 
 ## Fitur Utama
-- **Fitur 1:** Penjelasan singkat fitur pertama.
-- **Fitur 2:** Penjelasan singkat fitur kedua.
-- **Fitur 3:** Penjelasan singkat fitur ketiga.
+- **Antarmuka Monitoring (`index.html`):** Halaman utama untuk menampilkan status dan informasi pemantauan kepada pengguna.
+- **Dashboard Kontrol (`dashboard.html`):** Panel visual untuk memantau grafik, riwayat data, dan mengelola pengaturan sistem monitoring.
+- **Pemrosesan Data *Real-Time* (`worker.js`):** Skrip *backend* pada Cloudflare Workers untuk menangani permintaan API dan pembaruan data pemantauan.
 
 ## Struktur
 
 | Berkas | Fungsi / Keterangan |
 | :--- | :--- |
-| `index.html` | Halaman utama aplikasi |
-| `style.css` | Pengaturan tampilan dan tata letak |
-| `script.js` | Logika dan interaksi aplikasi |
-| `README.md` | Dokumentasi dan informasi repositori |
+| `index.html` | Halaman utama antarmuka monitoring |
+| `dashboard.html` | Halaman panel kontrol dan visualisasi data (*dashboard*) |
+| `worker.js` | Skrip *backend* dan API pemrosesan data Cloudflare Workers |
+| `wrangler.jsonc` | File konfigurasi *deployment* Cloudflare Wrangler |
+| `README.md` | Dokumentasi dan informasi lengkap repositori |
 
 ## Teknologi yang Digunakan
-- HTML / CSS / JavaScript
-- *(Tambahkan teknologi lain jika ada, misalnya: Supabase, Tailwind CSS, dll.)*
+- **Frontend:** HTML, CSS, JavaScript
+- **Backend & Infrastruktur:** Cloudflare Workers & Wrangler
 
-## Cara Menjalankan Proyek
-1. Unduh atau *clone* repositori ini ke perangkat Anda.
-2. Buka folder proyek, lalu jalankan file `index.html` melalui browser.
+## Cara Menjalankan & Deploy
+1. Pastikan **Node.js** dan **Wrangler CLI** sudah terpasang di perangkat Anda.
+2. Jalankan perintah `npx wrangler dev` di terminal untuk menguji sistem monitoring secara lokal.
+3. Jalankan perintah `npx wrangler deploy` untuk mengunggah (*deploy*) aplikasi ke Cloudflare agar dapat diakses secara online.
+
+## Cara Update Sistem Monitoring
+- **Via GitHub (Otomatis):** Edit atau unggah pembaruan kode langsung ke repositori GitHub ini, lalu lakukan *Commit changes*. Jika repositori sudah terhubung ke Cloudflare, sistem akan otomatis melakukan *build* dan memperbarui tampilan web.
+- **Via Terminal (Manual):** Setelah mengubah kode di perangkat lokal, jalankan perintah `npx wrangler deploy` untuk langsung menerapkan pembaruan ke server Cloudflare.
+
+## Riwayat Pembaruan (Changelog)
+- **v1.0.0** — Rilis awal sistem monitoring dengan halaman utama (`index.html`), dashboard kontrol (`dashboard.html`), dan integrasi *backend* Cloudflare Workers (`worker.js`).
