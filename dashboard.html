@@ -10,7 +10,33 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <meta name="description" content="Safe Core Occupational Health: platform digital pengelolaan kotak P3K — penggunaan, inspeksi, isi ulang, dan dashboard record.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 56%27%3E%3Cpath d=%27M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z%27 fill=%27%234f9a2a%27/%3E%3Cpath d=%27M21 11h6v6h6v6h-6v6h-6v-6h-6v-6h6z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<script>try{localStorage.getItem('x')}catch(e){var _m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in _m?_m[k]:null},setItem:function(k,v){_m[k]=String(v)},removeItem:function(k){delete _m[k]},clear:function(){_m={}}}})}</script>
+<script>try{localStorage.getItem('x')}catch(e){var _m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in _m?_m[k]:null},setItem:function(k,v){_m[k]=String(v)},removeItem:function(k){delete _m[k]},clear:function(){_m={}}}})}</script><script>
+(async function() {
+  try {
+    const res = await fetch('/api/data');
+    if (res.ok) {
+      const cloudData = await res.json();
+      let adaPerubahan = false;
+      for (const [k, v] of Object.entries(cloudData)) {
+        if (localStorage.getItem(k) !== v) {
+          localStorage.setItem(k, v);
+          adaPerubahan = true;
+        }
+      }
+      // Muat ulang tampilan tabel jika ada data baru masuk dari karyawan
+      if (adaPerubahan && !sessionStorage.getItem('scoh_synced')) {
+        sessionStorage.setItem('scoh_synced', '1');
+        location.reload();
+      } else {
+        sessionStorage.removeItem('scoh_synced');
+      }
+    }
+  } catch (e) {
+    console.error('Gagal mengambil data dari Cloudflare:', e);
+  }
+})();
+</script>
+
 <style>
 :root{
  --coral:#0f9376;--coral-dark:#5fe0c1;--coral-soft:#1d3a36;--coral-line:#2f5a54;--coral-glow:rgba(79,209,176,.25);
@@ -5029,5 +5055,21 @@ function generateOfficialRefillFormHTML(rec){
  apply(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light');
 })();
 </script>
+ <script>
+(function() {
+  const simpanAsli = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, value) {
+    simpanAsli(key, value);
+    if (key.includes("records") || key.includes("p3k_") || key.includes("wellness") || key.includes("fatigue")) {
+      fetch("/api/kirim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: key, value: value })
+      }).catch(err => console.error("Gagal update ke cloud:", err));
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
