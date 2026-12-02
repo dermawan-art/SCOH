@@ -5,5 +5,11 @@
   "assets": {
     "directory": "./",
     "binding": "ASSETS"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DB_MONITORING",
+      "id": "2e4b04fb11d64f81a34d23a814d3a053"
+    }
+  ]
 }
