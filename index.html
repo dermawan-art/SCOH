@@ -555,9 +555,7 @@ body::after{bottom:-40px;left:-30px;width:clamp(120px,17vw,240px);aspect-ratio:4
 header.site-header,main,.lp-hero,.lp-sec,.lp-apphead,.app-footer{position:relative;z-index:1}
 header.site-header{z-index:100}
 .lp-hero{background:transparent!important;overflow:hidden}
-.lp-hero::after{content:"";position:absolute;left:calc(50% - 150px);top:52px;width:clamp(110px,11vw,150px);aspect-ratio:4/7;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 168 294%22%3E%3Cdefs%3E%3ClinearGradient id=%22gd%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23C9A646%22 stop-opacity=%22.85%22/%3E%3Cstop offset=%221%22 stop-color=%22%23C9A646%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22tu%22 x1=%220%22 y1=%221%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%235FCFC6%22/%3E%3Cstop offset=%221%22 stop-color=%22%235FCFC6%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%2242%22 y=%220%22 width=%2284%22 height=%2242%22 fill=%22%23C9A646%22/%3E%3Crect x=%220%22 y=%2242%22 width=%2242%22 height=%2242%22 fill=%22%2300A7E1%22/%3E%3Crect x=%2242%22 y=%2284%22 width=%2242%22 height=%2284%22 fill=%22%2352C47A%22/%3E%3Crect x=%2284%22 y=%2298.7%22 width=%2242%22 height=%2269.3%22 fill=%22url(%23tu)%22/%3E%3Crect x=%220%22 y=%22126%22 width=%2242%22 height=%2242%22 fill=%22%23C9A646%22/%3E%3Crect x=%220%22 y=%22168%22 width=%2242%22 height=%2273.5%22 fill=%22url(%23gd)%22/%3E%3Crect x=%2284%22 y=%22168%22 width=%2242%22 height=%2242%22 fill=%22%2300ADA8%22/%3E%3Crect x=%22126%22 y=%22168%22 width=%2242%22 height=%2242%22 fill=%22%23C9A646%22/%3E%3Crect x=%2284%22 y=%22210%22 width=%2242%22 height=%2242%22 fill=%22%2300A7E1%22/%3E%3Crect x=%22126%22 y=%22210%22 width=%2242%22 height=%2267.2%22 fill=%22url(%23gd)%22/%3E%3C/svg%3E") no-repeat center/contain;opacity:var(--mz-op-hero);pointer-events:none;z-index:-1}
-@media(max-width:1000px){.lp-hero::after{display:none}}
-@media(max-width:800px){body::before{width:120px;top:64px;right:-28px;opacity:calc(var(--mz-op) * .55)}body::after{width:100px;opacity:calc(var(--mz-op) * .45)}.lp-hero::after{display:none}}
+@media(max-width:800px){body::before{width:120px;top:64px;right:-28px;opacity:calc(var(--mz-op) * .55)}body::after{width:100px;opacity:calc(var(--mz-op) * .45)}}
 @media print{body::before,body::after{display:none!important}}
 /* warna tetap -> token */
 input:hover,select:hover,textarea:hover,.outline:hover{border-color:var(--line2)}
@@ -666,7 +664,82 @@ header.site-header{border-bottom-color:var(--line)}
 .theme-toggle:hover{border-color:var(--coral)}
 .tab:hover{background:var(--coral-soft);color:var(--coral-dark)}
 </style>
-<style id="heroTbpCss">.lp-hero::after{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 168 294%22%3E%3Cdefs%3E%3ClinearGradient id=%22gd%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%238CC63F%22 stop-opacity=%22.85%22/%3E%3Cstop offset=%221%22 stop-color=%22%238CC63F%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22tu%22 x1=%220%22 y1=%221%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23B5DC8A%22/%3E%3Cstop offset=%221%22 stop-color=%22%23B5DC8A%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%2242%22 y=%220%22 width=%2284%22 height=%2242%22 fill=%22%238CC63F%22/%3E%3Crect x=%220%22 y=%2242%22 width=%2242%22 height=%2242%22 fill=%22%232F6F2E%22/%3E%3Crect x=%2242%22 y=%2284%22 width=%2242%22 height=%2284%22 fill=%22%2358A02C%22/%3E%3Crect x=%2284%22 y=%2298.7%22 width=%2242%22 height=%2269.3%22 fill=%22url(%23tu)%22/%3E%3Crect x=%220%22 y=%22126%22 width=%2242%22 height=%2242%22 fill=%22%238CC63F%22/%3E%3Crect x=%220%22 y=%22168%22 width=%2242%22 height=%2273.5%22 fill=%22url(%23gd)%22/%3E%3Crect x=%2284%22 y=%22168%22 width=%2242%22 height=%2242%22 fill=%22%234F9A2A%22/%3E%3Crect x=%22126%22 y=%22168%22 width=%2242%22 height=%2242%22 fill=%22%238CC63F%22/%3E%3Crect x=%2284%22 y=%22210%22 width=%2242%22 height=%2242%22 fill=%22%232F6F2E%22/%3E%3Crect x=%22126%22 y=%22210%22 width=%2242%22 height=%2267.2%22 fill=%22url(%23gd)%22/%3E%3C/svg%3E")!important}</style>
+<style id="medalCss">
+/* ===== MEDALI WELLNESS (salin blok CSS ini) ===== */
+.medal-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:420px;perspective:900px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#ffffff,#eef3f0 75%);}
+.medal-wrap{position:relative;width:240px;height:340px;transform-style:preserve-3d;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation;}
+.medal-tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .15s ease-out;}
+.medal-float{position:absolute;inset:0;transform-style:preserve-3d;animation:mFloat 4s ease-in-out infinite;}
+@keyframes mFloat{0%,100%{transform:translateY(0) rotateY(-8deg)}50%{transform:translateY(-12px) rotateY(8deg)}}
+.medal-wrap.spin .medal-float{animation:mSpin 1.6s cubic-bezier(.2,.8,.2,1) 1;}
+@keyframes mSpin{0%{transform:rotateY(0) scale(1)}40%{transform:rotateY(540deg) scale(1.18)}100%{transform:rotateY(720deg) scale(1)}}
+
+/* pita */
+.ribbon{position:absolute;top:0;left:50%;width:108px;height:150px;margin-left:-54px;transform:translateZ(-6px);
+  filter:drop-shadow(0 5px 6px rgba(60,70,65,.35));overflow:visible;}
+/* badan medali */
+.medal{position:absolute;left:50%;top:118px;width:200px;height:200px;margin-left:-100px;border-radius:50%;
+  transform-style:preserve-3d;}
+.medal .layer{position:absolute;inset:0;border-radius:50%;}
+.medal .l0{background:conic-gradient(from 20deg,#7d6428,#cdae5d,#f3e6b8,#a98a3a,#7d6428,#cdae5d,#f3e6b8,#a98a3a,#7d6428);
+  transform:translateZ(-8px);box-shadow:0 20px 40px rgba(0,0,0,.55);}
+.medal .l1{background:conic-gradient(from 0deg,#8a702d,#d6b96d,#f7edc9,#b99a47,#8a702d,#d6b96d,#f7edc9,#b99a47,#8a702d);
+  transform:translateZ(-4px);}
+.medal .l2{background:conic-gradient(from 45deg,#957a31,#e0c57e,#fbf4dc,#c9aa56,#957a31,#e0c57e,#fbf4dc,#c9aa56,#957a31);
+  transform:translateZ(0);box-shadow:inset 0 0 0 4px rgba(100,78,25,.5);}
+.medal .face{transform:translateZ(8px);display:flex;align-items:center;justify-content:center;flex-direction:column;
+  background:radial-gradient(circle at 35% 30%,#f7ecc6,#cdae5d 48%,#97782f 100%);
+  box-shadow:inset 0 0 0 8px #d9bf72,inset 0 0 0 11px #7d6428,inset 0 6px 14px rgba(255,255,255,.6),inset 0 -8px 16px rgba(80,60,15,.45);}
+.medal .face::before{content:"";position:absolute;inset:22px;border-radius:50%;border:2px dashed rgba(90,68,20,.55);}
+.medal .mdl-logo{width:50px;height:56px;display:block;transform:translateZ(8px);filter:drop-shadow(0 2px 2px rgba(60,45,10,.45));}
+.medal .word{font:800 25px/1.1 Georgia,'Times New Roman',serif;letter-spacing:1px;margin:4px 0 2px;
+  color:#5b4614;text-shadow:0 1px 0 rgba(255,255,255,.7),0 -1px 1px rgba(60,35,0,.5);transform:translateZ(6px);}
+.medal .mdl-sub{font:700 10px/1 Arial,sans-serif;letter-spacing:3px;color:#5b4614;}
+/* kilau */
+.medal .shine{position:absolute;inset:0;border-radius:50%;transform:translateZ(9px);pointer-events:none;overflow:hidden;}
+.medal .shine::after{content:"";position:absolute;top:-20%;left:-60%;width:40%;height:140%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:rotate(15deg);
+  animation:mShine 3.2s ease-in-out infinite;}
+@keyframes mShine{0%{left:-60%}55%,100%{left:140%}}
+.medal-wrap.spin .shine::after{animation:mShine .7s ease-in-out 2;}
+
+.medal-hint{margin-top:18px;color:#0a7fa8;font:600 14px Arial,sans-serif;letter-spacing:.5px;opacity:.85;animation:mPulse 1.8s infinite;}
+@keyframes mPulse{50%{opacity:.35}}
+
+/* efek perayaan */
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5;}
+.confetti{position:absolute;width:10px;height:14px;will-change:transform,opacity;}
+.sparkle{position:absolute;color:#cdae5d;text-shadow:0 0 8px #e0c57e;will-change:transform,opacity;}
+.ring{position:absolute;border-radius:50%;border:3px solid #cdae5d;will-change:transform,opacity;}
+.cheer{position:absolute;left:50%;top:14%;transform:translateX(-50%);font:800 28px Arial,sans-serif;color:#0da7df;
+  text-shadow:0 0 14px #fbfcfa,0 2px 0 #cdae5d;white-space:nowrap;opacity:0;}
+.cheer.show{animation:mCheer 2s ease-out forwards;}
+@keyframes mCheer{0%{opacity:0;transform:translateX(-50%) scale(.4)}20%{opacity:1;transform:translateX(-50%) scale(1.15)}
+  80%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-20px) scale(1)}}
+
+/* animasi tambahan: sentuhan ke-2, ke-3, dst */
+.medal-wrap.pop .medal-float{animation:mPop .55s ease-out 1;}
+.medal-wrap.jelly .medal-float{animation:mJelly 1.1s ease-out 1;}
+.medal-wrap.flip .medal-float{animation:mFlip 1.4s cubic-bezier(.3,.7,.3,1) 1;}
+@keyframes mPop{0%{transform:rotateY(0) scale(1)}40%{transform:rotateY(180deg) scale(1.25)}100%{transform:rotateY(360deg) scale(1)}}
+@keyframes mJelly{0%{transform:scale(1,1)}20%{transform:scale(1.28,.72)}40%{transform:scale(.8,1.25) translateY(-34px)}60%{transform:scale(1.15,.85)}80%{transform:scale(.95,1.06)}100%{transform:scale(1,1)}}
+@keyframes mFlip{0%{transform:rotateX(0) scale(1)}50%{transform:rotateX(360deg) scale(1.25)}100%{transform:rotateX(720deg) scale(1)}}
+.mini{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;will-change:transform,opacity;
+  display:flex;align-items:center;justify-content:center;color:#5b4614;font:800 14px Arial,sans-serif;
+  background:radial-gradient(circle at 35% 30%,#f7ecc6,#cdae5d 52%,#97782f);
+  box-shadow:inset 0 0 0 3px #d9bf72,inset 0 0 0 4px #7d6428,0 3px 6px rgba(60,45,10,.35);}
+.dot{position:absolute;width:7px;height:7px;border-radius:50%;will-change:transform,opacity;}
+.emo{position:absolute;will-change:transform,opacity;}
+@media (prefers-reduced-motion:reduce){.medal-float,.shine::after,.medal-hint{animation:none!important}}
+
+/* ---- penempatan di hero Wellness ---- */
+.lp-hero .medal-host{width:100%;max-width:520px;margin:0 0 22px;animation:scRise .8s cubic-bezier(.2,.75,.25,1) both}
+.medal-host .medal-stage{background:transparent;min-height:400px;border-radius:18px}
+.medal-host .medal-hint{color:var(--muted,#0a7fa8)}
+.medal-wrap:focus,.medal-wrap:focus-visible{outline:none}
+</style>
 </head>
 <body>
 
@@ -697,113 +770,56 @@ header.site-header{border-bottom-color:var(--line)}
 
 <section class="lp-hero no-print" id="atas"><div class="lp-in">
  <div>
-  <div class="oh-logo" role="img" aria-label="Animasi orang fun walk (jalan santai ceria)">
-  <svg class="karakter-wellness-svg" onclick="this.classList.remove('sedang-lompat'); void this.offsetWidth; this.classList.add('sedang-lompat');" ontouchstart="this.classList.remove('sedang-lompat'); void this.offsetWidth; this.classList.add('sedang-lompat');" viewBox="0 0 260 360" xmlns="http://w3.org" role="img" aria-label="Peserta Wellness Program">
-  <defs>
-    <linearGradient id="kulitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#e5b293" />
-      <stop offset="50%" stop-color="#f3c6a8" />
-      <stop offset="100%" stop-color="#d89e7c" />
-    </linearGradient>
-    <linearGradient id="kulitGelap" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#cfa082" />
-      <stop offset="100%" stop-color="#e2b091" />
-    </linearGradient>
-    <linearGradient id="bajuHijau" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#16a34a" />
-      <stop offset="100%" stop-color="#15803d" />
-    </linearGradient>
-    <linearGradient id="celanaHijau" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#15803d" />
-      <stop offset="100%" stop-color="#14532d" />
-    </linearGradient>
-    <linearGradient id="rambutGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2c1e16" />
-      <stop offset="100%" stop-color="#120c09" />
-    </linearGradient>
-  </defs>
+  <div class="medal-host">
+  <section class="medal-stage" id="medalStage">
+  <div class="fx" id="medalFx"></div>
+  <div class="cheer" id="medalCheer">🎉 SELAMAT! 🎉</div>
 
-  <g stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" opacity="0.65">
-    <line x1="22" y1="115" x2="68" y2="115" />
-    <line x1="12" y1="145" x2="62" y2="145" />
-    <line x1="28" y1="175" x2="72" y2="175" />
-  </g>
-  <path d="M78 72 L81 80 L89 83 L81 86 L78 94 L75 86 L67 83 L75 80 Z" fill="#22c55e" />
-  <path d="M192 92 L195 100 L203 103 L195 106 L192 114 L189 106 L181 103 L189 100 Z" fill="#16a34a" />
-  <path d="M188 225 L190 231 L196 233 L190 235 L188 241 L186 235 L180 233 L186 231 Z" fill="#4ade80" />
-
-  <ellipse cx="130" cy="346" rx="44" ry="7" fill="rgba(22, 163, 74, 0.14)" />
-
-  <g id="grup-badan">
-    <g id="kaki-kiri" style="transform-origin: 118px 212px;">
-      <path d="M109 210 L125 210 L123 268 L110 268 Z" fill="url(#kulitGelap)" />
-      <path d="M110 265 L123 265 L121 322 L111 322 Z" fill="url(#kulitGelap)" />
-      <path d="M110 315 L122 315 L122 326 L110 326 Z" fill="#f8fafc" />
-      <path d="M107 325 Q116 321 125 326 L128 338 Q116 341 105 338 Z" fill="#15803d" />
-      <path d="M111 326 L121 326" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
-      <path d="M105 336 L128 336 L128 341 L105 341 Z" fill="#ffffff" />
-    </g>
-
-    <g id="kaki-kanan" style="transform-origin: 142px 212px;">
-      <path d="M134 210 L151 210 L149 268 L136 268 Z" fill="url(#kulitGrad)" />
-      <path d="M136 265 L149 265 L148 324 L137 324 Z" fill="url(#kulitGrad)" />
-      <path d="M136 316 L149 316 L149 328 L136 328 Z" fill="#ffffff" />
-      <path d="M134 326 Q143 322 153 327 L156 340 Q143 343 132 340 Z" fill="#16a34a" />
-      <path d="M138 327 L149 327" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
-      <path d="M132 338 L156 338 L156 343 L132 343 Z" fill="#ffffff" />
-    </g>
-
-    <g id="lengan-kiri" style="transform-origin: 104px 118px;">
-      <path d="M105 112 L88 134 L99 141 L111 122 Z" fill="url(#bajuHijau)" />
-      <path d="M88 134 L99 141" stroke="#ffffff" stroke-width="2.5" />
-      <path d="M90 137 L98 141 L92 178 L83 175 Z" fill="url(#kulitGrad)" />
-      <path d="M83 175 L92 178 L89 212 L81 210 Z" fill="url(#kulitGelap)" />
-      <ellipse cx="85" cy="215" rx="5.5" ry="7" fill="url(#kulitGelap)" />
-    </g>
-
-    <path d="M106 184 L154 184 L160 226 L133 226 L130 212 L127 226 L100 226 Z" fill="url(#celanaHijau)" />
-    <path d="M106 184 L100 226 L104 226 L110 184 Z" fill="#ffffff" />
-    <path d="M154 184 L160 226 L156 226 L150 184 Z" fill="#ffffff" />
-    <path d="M100 224 L127 224" stroke="#ffffff" stroke-width="2" />
-    <path d="M133 224 L160 224" stroke="#ffffff" stroke-width="2" />
-
-    <path d="M105 110 Q130 106 155 110 L152 186 L108 186 Z" fill="url(#bajuHijau)" />
-    <path d="M105 110 L114 111 L112 186 L108 186 Z" fill="#ffffff" />
-    <path d="M155 110 L146 111 L148 186 L152 186 Z" fill="#ffffff" />
-    <path d="M119 108 L130 120 L141 108 L136 105 L130 113 L124 105 Z" fill="#ffffff" />
-    <text x="130" y="144" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="9.5" letter-spacing="0.8">WELLNESS</text>
-
-    <g id="lengan-kanan" style="transform-origin: 156px 118px;">
-      <path d="M155 112 L172 134 L161 141 L149 122 Z" fill="url(#bajuHijau)" />
-      <path d="M172 134 L161 141" stroke="#ffffff" stroke-width="2.5" />
-      <path d="M162 141 L170 137 L177 175 L168 178 Z" fill="url(#kulitGrad)" />
-      <path d="M168 178 L177 175 L180 210 L171 212 Z" fill="url(#kulitGrad)" />
-      <rect x="169" y="196" width="13" height="8" rx="2" fill="#0f172a" />
-      <rect x="171.5" y="197.5" width="8" height="5" rx="1" fill="#22c55e" />
-      <ellipse cx="176" cy="215" rx="5.5" ry="7" fill="url(#kulitGrad)" />
-    </g>
-
-    <g id="kuncir-rambut" style="transform-origin: 138px 54px;">
-      <path d="M138 52 Q174 42 182 76 Q188 106 164 118 Q172 92 152 72 Z" fill="url(#rambutGrad)" />
-      <path d="M144 58 Q168 56 173 84" stroke="#4a3525" stroke-width="2" fill="none" stroke-linecap="round" />
-      <circle cx="139" cy="54" r="4.5" fill="#16a34a" />
-    </g>
-
-    <path d="M123 92 L137 92 L138 110 L122 110 Z" fill="url(#kulitGrad)" />
-    <path d="M123 92 Q130 98 137 92" fill="rgba(160, 100, 70, 0.25)" />
-    <path d="M114 68 Q114 48 130 48 Q146 48 146 68 Q146 88 130 94 Q114 88 114 68 Z" fill="url(#kulitGrad)" />
-    <path d="M113 68 Q112 44 130 44 Q148 44 147 68 Q144 54 133 52 Q120 53 113 68 Z" fill="url(#rambutGrad)" />
-    <path d="M120 64 Q123 62 126 64" stroke="#2c1e16" stroke-width="1.4" fill="none" stroke-linecap="round" />
-    <path d="M134 64 Q137 62 140 64" stroke="#2c1e16" stroke-width="1.4" fill="none" stroke-linecap="round" />
-    <circle cx="123" cy="68" r="1.8" fill="#1e293b" />
-    <circle cx="137" cy="68" r="1.8" fill="#1e293b" />
-    <path d="M130 68 L129 76 L132 77" stroke="#c88a68" stroke-width="1.3" fill="none" stroke-linecap="round" />
-    <path d="M125 82 Q130 86 135 82" stroke="#b91c1c" stroke-width="1.6" fill="none" stroke-linecap="round" />
-  </g>
-</svg>
-
-
- </div>
+  <div class="medal-wrap" id="medalWrap" role="button" tabindex="0" aria-label="Medali emas Wellness, sentuh untuk perayaan">
+    <div class="medal-tilt" id="medalTilt">
+      <div class="medal-float">
+        <svg class="ribbon" viewBox="0 0 108 150" aria-hidden="true">
+          <defs>
+            <clipPath id="rbClip"><path d="M0 0H108V150L54 132L0 150Z"/></clipPath>
+            <linearGradient id="rbTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfa"/><stop offset="1" stop-color="#0db0ac"/></linearGradient>
+            <linearGradient id="rbGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdae5d"/><stop offset="1" stop-color="#fbfcfa"/></linearGradient>
+          </defs>
+          <g clip-path="url(#rbClip)">
+            <rect width="108" height="150" fill="#fbfcfa"/>
+            <rect x="36" y="0" width="72" height="30" fill="#cdae5d"/>
+            <rect x="0" y="30" width="36" height="30" fill="#0da7df"/>
+            <rect x="36" y="60" width="36" height="60" fill="#27c987"/>
+            <rect x="0" y="90" width="36" height="30" fill="#cdae5d"/>
+            <rect x="0" y="120" width="36" height="30" fill="url(#rbGold)"/>
+            <rect x="72" y="60" width="36" height="60" fill="url(#rbTeal)"/>
+            <rect x="72" y="120" width="36" height="18" fill="#0db0ac"/>
+            <rect x="72" y="138" width="36" height="12" fill="#0da7df"/>
+          </g>
+          <path d="M0 0H108V150L54 132L0 150Z" fill="none" stroke="#d5dcd8" stroke-width="1.5"/>
+        </svg>
+        <div class="medal">
+          <div class="layer l0"></div>
+          <div class="layer l1"></div>
+          <div class="layer l2"></div>
+          <div class="layer face">
+            <svg class="mdl-logo" viewBox="0 0 100 112" aria-label="Logo">
+              <defs><linearGradient id="lgShield" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#0da7df"/><stop offset="1" stop-color="#0db0ac"/></linearGradient></defs>
+              <path d="M50 4 L92 18 V54 C92 80 74 98 50 108 C26 98 8 80 8 54 V18 Z" fill="url(#lgShield)" stroke="#fbfcfa" stroke-width="5" stroke-linejoin="round"/>
+              <path d="M42 28 h16 v20 h20 v16 h-20 v20 h-16 v-20 h-20 v-16 h20 z" fill="#fbfcfa"/>
+              <path d="M24 64 h14 l6 -10 l8 22 l6 -12 h18" fill="none" stroke="#27c987" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="word">Wellness</span>
+            <span class="mdl-sub">CHAMPION</span>
+          </div>
+          <div class="shine"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="medal-hint" id="medalHint">Sentuh medali ✨</div>
+</section>
+  </div>
   <button type="button" class="lp-btn" data-go="wellness">Mulai Wellness Program</button><button type="button" class="lp-btn alt" onclick="scOpenSend()">📤 Kirim ke Admin</button>
  </div>
  <aside class="lp-papan" aria-label="Papan keselamatan">
@@ -5067,5 +5083,212 @@ function generateOfficialRefillFormHTML(rec){
   });
 </script>
 
+<script>
+(function(){
+  var wrap=document.getElementById('medalWrap'),
+      tilt=document.getElementById('medalTilt'),
+      fx=document.getElementById('medalFx'),
+      cheer=document.getElementById('medalCheer'),
+      hint=document.getElementById('medalHint'),
+      stage=document.getElementById('medalStage');
+  var colors=['#cdae5d','#0da7df','#27c987','#0db0ac','#e0c57e','#0da7df','#27c987'];
+  var count=0,active=false,activeT=null,animT=null;
+  var hints=['Sentuh medali ✨','Sentuh lagi 👆','Sentuh saat medali berputar 🏅🏅🏅','Sentuh terus, anggap mainan 😄'];
+
+  function rnd(a,b){return a+Math.random()*(b-a);}
+  function done(el){return function(){el.remove();};}
+
+  /* miring 3D mengikuti jari / kursor */
+  function move(e){
+    var p=e.touches?e.touches[0]:e,r=wrap.getBoundingClientRect();
+    var x=(p.clientX-(r.left+r.width/2))/r.width,y=(p.clientY-(r.top+r.height/2))/r.height;
+    tilt.style.transform='rotateY('+(x*35)+'deg) rotateX('+(-y*30)+'deg)';
+  }
+  function reset(){tilt.style.transform='rotateY(0) rotateX(0)';}
+  wrap.addEventListener('mousemove',move);
+  wrap.addEventListener('mouseleave',reset);
+  wrap.addEventListener('touchmove',move,{passive:true});
+  wrap.addEventListener('touchend',reset);
+
+  /* suara */
+  function beep(notes,gap,vol){
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      var ctx=new AC();
+      notes.forEach(function(f,i){
+        var o=ctx.createOscillator(),g=ctx.createGain();
+        o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(ctx.destination);
+        var t=ctx.currentTime+i*(gap||0.09);
+        g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.18,t+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+        o.start(t);o.stop(t+0.35);
+      });
+    }catch(e){}
+  }
+  function buzz(p){if(navigator.vibrate)try{navigator.vibrate(p);}catch(e){}}
+
+  /* animasi medali utama */
+  function setAnim(cls,ms){
+    wrap.classList.remove('spin','pop','jelly','flip');
+    void wrap.offsetWidth;wrap.classList.add(cls);
+    clearTimeout(animT);animT=setTimeout(function(){wrap.classList.remove(cls);},ms);
+  }
+  function say(t){
+    cheer.textContent=t;cheer.classList.remove('show');void cheer.offsetWidth;cheer.classList.add('show');
+  }
+  function center(){
+    var sr=stage.getBoundingClientRect(),wr=wrap.getBoundingClientRect();
+    return {x:wr.left-sr.left+wr.width/2,y:wr.top-sr.top+wr.height*0.6};
+  }
+
+  /* ===== mesin medali mini (fisika sederhana: jatuh & memantul) ===== */
+  var parts=[],raf=null,last=0;
+  function addMini(x,y,vx,vy){
+    var size=rnd(24,42),el=document.createElement('div');
+    el.className='mini';el.style.width=el.style.height=size+'px';el.style.fontSize=(size*0.5)+'px';
+    el.textContent='★';
+    if(Math.random()<0.35){var c=colors[1+Math.floor(Math.random()*3)];
+      el.style.boxShadow='inset 0 0 0 3px '+c+',inset 0 0 0 4px #7d6428,0 3px 6px rgba(60,45,10,.35)';}
+    fx.appendChild(el);
+    parts.push({el:el,x:x-size/2,y:y-size/2,vx:vx,vy:vy,s:size,r:rnd(0,360),vr:rnd(-420,420),age:0});
+    if(parts.length>90){var o=parts.shift();o.el.remove();}
+    if(!raf){last=performance.now();raf=requestAnimationFrame(loop);}
+  }
+  function loop(now){
+    var dt=Math.min((now-last)/1000,0.033);last=now;
+    var W=stage.clientWidth,H=stage.clientHeight;
+    for(var i=parts.length-1;i>=0;i--){
+      var p=parts[i];
+      p.vy+=1500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.age+=dt;
+      if(p.x<0){p.x=0;p.vx=-p.vx*0.7;}
+      if(p.x>W-p.s){p.x=W-p.s;p.vx=-p.vx*0.7;}
+      var floor=H-p.s-4;
+      if(p.y>floor){p.y=floor;p.vy=-p.vy*0.55;p.vx*=0.88;p.vr*=0.8;if(Math.abs(p.vy)<70)p.vy=0;}
+      var op=p.age>6?Math.max(0,1-(p.age-6)):1;
+      p.el.style.opacity=op;
+      p.el.style.transform='translate3d('+p.x+'px,'+p.y+'px,0) rotate('+p.r+'deg)';
+      if(op<=0){p.el.remove();parts.splice(i,1);}
+    }
+    raf=parts.length?requestAnimationFrame(loop):null;
+  }
+
+  /* ===== efek 1: konfeti meriah + medali berputar ===== */
+  function confetti(cx,cy,n){
+    for(var i=0;i<n;i++){
+      var c=document.createElement('div');c.className='confetti';
+      c.style.background=colors[i%colors.length];c.style.left=cx+'px';c.style.top=cy+'px';
+      if(i%3===0)c.style.borderRadius='50%';
+      fx.appendChild(c);
+      var a=rnd(-Math.PI*0.95,-Math.PI*0.05),v=rnd(180,420),dx=Math.cos(a)*v,dy=Math.sin(a)*v,fall=rnd(260,520);
+      c.animate([
+        {transform:'translate(0,0) rotate(0)',opacity:1},
+        {transform:'translate('+dx*0.6+'px,'+dy+'px) rotate('+rnd(180,540)+'deg)',opacity:1,offset:.45},
+        {transform:'translate('+dx+'px,'+(dy+fall)+'px) rotate('+rnd(540,1080)+'deg)',opacity:0}
+      ],{duration:rnd(1400,2400),easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=done(c);
+    }
+  }
+  function sparkles(cx,cy,n){
+    for(var i=0;i<n;i++){
+      var s=document.createElement('div');s.className='sparkle';s.textContent=i%2?'✦':'✨';
+      s.style.left=cx+'px';s.style.top=cy+'px';s.style.fontSize=rnd(14,30)+'px';fx.appendChild(s);
+      var a=rnd(0,Math.PI*2),d=rnd(80,200);
+      s.animate([
+        {transform:'translate(0,0) scale(0)',opacity:1},
+        {transform:'translate('+Math.cos(a)*d+'px,'+Math.sin(a)*d+'px) scale(1.2)',opacity:1,offset:.5},
+        {transform:'translate('+Math.cos(a)*d*1.3+'px,'+Math.sin(a)*d*1.3+'px) scale(0)',opacity:0}
+      ],{duration:rnd(800,1400),easing:'ease-out'}).onfinish=done(s);
+    }
+  }
+  function rings(cx,cy){
+    for(var i=0;i<3;i++){
+      var g=document.createElement('div');g.className='ring';
+      g.style.left=(cx-20)+'px';g.style.top=(cy-20)+'px';g.style.width='40px';g.style.height='40px';fx.appendChild(g);
+      g.animate([{transform:'scale(.5)',opacity:.9},{transform:'scale(9)',opacity:0}],
+        {duration:1100,delay:i*180,easing:'ease-out',fill:'backwards'}).onfinish=done(g);
+    }
+  }
+  function fxConfetti(){
+    var c=center();
+    setAnim('spin',1650);say('🎉 SELAMAT! 🎉');buzz([40,30,60]);
+    beep([523,659,784,1047]);rings(c.x,c.y);sparkles(c.x,c.y,22);confetti(c.x,c.y,90);
+    setTimeout(function(){confetti(c.x-80,c.y,40);confetti(c.x+80,c.y,40);},350);
+  }
+
+  /* ===== efek 2: kembang api + medali kenyal ===== */
+  function burst(x,y,col){
+    for(var i=0;i<30;i++){
+      var d=document.createElement('div');d.className='dot';d.style.background=col[i%col.length];
+      d.style.left=x+'px';d.style.top=y+'px';fx.appendChild(d);
+      var a=i/30*Math.PI*2,v=rnd(70,150);
+      d.animate([
+        {transform:'translate(0,0) scale(1)',opacity:1},
+        {transform:'translate('+Math.cos(a)*v+'px,'+Math.sin(a)*v+'px) scale(1.2)',opacity:1,offset:.55},
+        {transform:'translate('+Math.cos(a)*v*1.1+'px,'+(Math.sin(a)*v*1.1+70)+'px) scale(0)',opacity:0}
+      ],{duration:rnd(1000,1500),easing:'ease-out'}).onfinish=done(d);
+    }
+  }
+  function fxFireworks(){
+    var W=stage.clientWidth,H=stage.clientHeight;
+    setAnim('jelly',1100);say('🎆 HEBAT! 🎆');buzz([30,20,30,20,60]);
+    beep([392,523,659],0.12,0.16);
+    var sets=[['#0da7df','#fbfcfa'],['#27c987','#cdae5d'],['#cdae5d','#0db0ac'],['#0da7df','#27c987']];
+    for(var i=0;i<5;i++)(function(i){
+      setTimeout(function(){
+        burst(rnd(W*0.12,W*0.88),rnd(H*0.1,H*0.5),sets[i%sets.length]);
+        beep([rnd(500,900)],0.1,0.08);
+      },i*260);
+    })(i);
+  }
+
+  /* ===== efek 3: hujan medali ===== */
+  function fxRain(){
+    var W=stage.clientWidth;
+    setAnim('flip',1400);say('🏅 JUARA! 🏅');buzz([50,40,50]);
+    beep([659,784,988,1319],0.08);
+    for(var i=0;i<32;i++)(function(i){
+      setTimeout(function(){addMini(rnd(20,W-20),-30,rnd(-90,90),rnd(0,200));},i*55);
+    })(i);
+  }
+
+  /* ===== efek 4: balon emoji naik ===== */
+  function fxEmoji(){
+    var c=center(),em=['💚','💙','⭐','🏃','💪','🏅','✨'];
+    setAnim('pop',550);say('⭐ MANTAP! ⭐');buzz(60);beep([784,988,1175],0.1,0.15);
+    for(var i=0;i<22;i++){
+      var e=document.createElement('div');e.className='emo';e.textContent=em[i%em.length];
+      e.style.left=(c.x-12)+'px';e.style.top=c.y+'px';e.style.fontSize=rnd(20,38)+'px';fx.appendChild(e);
+      var dx=rnd(-170,170),dy=-rnd(220,420);
+      e.animate([
+        {transform:'translate(0,0) scale(.3)',opacity:0},
+        {transform:'translate('+dx*0.3+'px,'+dy*0.3+'px) scale(1)',opacity:1,offset:.2},
+        {transform:'translate('+(dx+rnd(-30,30))+'px,'+dy+'px) scale(1)',opacity:0}
+      ],{duration:rnd(1300,2200),delay:i*50,easing:'ease-out',fill:'backwards'}).onfinish=done(e);
+    }
+  }
+
+  /* ===== sentuhan saat masih beraksi: badai medali mini ===== */
+  function storm(){
+    var c=center();
+    setAnim('pop',550);buzz(25);beep([1319,1760],0.05,0.1);
+    for(var i=0;i<14;i++){
+      var a=rnd(-Math.PI*0.95,-Math.PI*0.05),v=rnd(400,900);
+      addMini(c.x,c.y,Math.cos(a)*v,Math.sin(a)*v);
+    }
+    setActive(1100);
+  }
+
+  function setActive(ms){active=true;clearTimeout(activeT);activeT=setTimeout(function(){active=false;},ms);}
+  var effects=[fxConfetti,fxFireworks,fxRain,fxEmoji];
+  function trigger(){
+    if(active){storm();return;}          /* disentuh saat berputar -> banyak medali */
+    effects[count%effects.length]();     /* sentuhan 1 meriah, 2 lain, 3 lain, 4 lain, lalu ulang */
+    setActive(1700);
+    count++;
+    hint.textContent=hints[Math.min(count,hints.length-1)];
+  }
+  wrap.addEventListener('click',trigger);
+  wrap.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();trigger();}});
+})();
+</script>
 </body>
 </html>
