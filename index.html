@@ -4986,25 +4986,23 @@ function generateOfficialRefillFormHTML(rec){
   });
 </script>
 <script>
-  document.addEventListener('DOMContentLoaded', function() {
+  const pasangKarakterBaru = setInterval(function() {
     const tombolMulai = Array.from(document.querySelectorAll('button, a'))
       .find(el => el.textContent && el.textContent.includes('Mulai Wellness Program'));
 
-    if (tombolMulai) {
-    // Naik mencari pembungkus yang memuat tombol sekaligus figur ilustrasi
-    let wadahHero = tombolMulai.parentElement;
-    let figurLama = null;
-    while (wadahHero && wadahHero !== document.body) {
-      const kandidat = Array.from(wadahHero.querySelectorAll('svg, img'))
-        .find(el => !tombolMulai.contains(el) && (el.getBoundingClientRect().height > 80 || el.tagName.toLowerCase() === 'svg'));
-      if (kandidat) {
-        figurLama = kandidat;
-        break;
-      }
-      wadahHero = wadahHero.parentElement;
-    }
+    if (!tombolMulai) return;
+
+    const figurLama = Array.from(document.querySelectorAll('svg, img'))
+      .find(el => 
+        !el.classList.contains('karakter-wellness-svg') && 
+        !tombolMulai.contains(el) &&
+        !el.closest('header') &&
+        el.getBoundingClientRect().height > 100
+      );
 
       if (figurLama) {
+          clearInterval(pasangKarakterBaru);
+
         const wadahKarakter = document.createElement('div');
         wadahKarakter.style.marginBottom = '16px';
         wadahKarakter.innerHTML = `
@@ -5167,9 +5165,9 @@ function generateOfficialRefillFormHTML(rec){
         svgBaru.addEventListener('touchstart', picuLompat, { passive: true });
       }
 
-      }
+      
     }
-  });
+  }, 300);
 </script>
 
 
