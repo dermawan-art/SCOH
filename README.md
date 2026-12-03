@@ -32,10 +32,10 @@ Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara 
 
 ## Riwayat Pembaruan (Otomatis)
 <!-- START_COMMITS -->
+- **2026-12-03** — Fix header position to be fixed at the top
+- **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Implement scroll progress bar in header
 - **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Refactor authentication and data handling in worker.js
-- **2026-12-03** — Update riwayat perubahan otomatis
-- **2026-12-03** — Change API endpoint from /api/data to /api/sync-all
 <!-- END_COMMITS -->
 
