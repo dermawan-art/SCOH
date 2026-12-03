@@ -32,10 +32,10 @@ Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara 
 
 ## Riwayat Pembaruan (Otomatis)
 <!-- START_COMMITS -->
+- **2026-12-03** — Enhance wellness program with SVG character animations
+- **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Delete wellness-runner.jpg.jpg
 - **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Change image source from PNG to JPG
-- **2026-12-03** — Update riwayat perubahan otomatis
-- **2026-12-03** — Add files via upload
 <!-- END_COMMITS -->
 
