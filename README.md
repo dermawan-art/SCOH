@@ -32,10 +32,10 @@ Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara 
 
 ## Riwayat Pembaruan (Otomatis)
 <!-- START_COMMITS -->
+- **2026-12-03** — Refactor authentication and data handling in worker.js
+- **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Change API endpoint from /api/data to /api/sync-all
 - **2026-12-03** — Update riwayat perubahan otomatis
 - **2026-12-03** — Implement Cloudflare sync for localStorage
-- **2026-12-02** — Update riwayat perubahan otomatis
-- **2026-12-02** — Implement button hiding and data sync features
 <!-- END_COMMITS -->
 
