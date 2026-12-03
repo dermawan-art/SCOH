@@ -87,6 +87,59 @@ main{padding:26px 24px 70px;position:relative;z-index:5}
 .panel::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--coral),#4fd1b0)}
 .panel h2{margin:0 0 6px;font-size:21px;font-weight:800;color:var(--ink);letter-spacing:-.3px}
 .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px;line-height:1.5}
+@keyframes jalanWellness {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-6px) rotate(1deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+  75% { transform: translateY(-5px) rotate(-1deg); }
+}
+
+@keyframes lompatWellness {
+  0%   { transform: translateY(0) scale(1, 1); }
+  15%  { transform: translateY(6px) scale(1.06, 0.92); }
+  45%  { transform: translateY(-48px) scale(0.95, 1.05); }
+  75%  { transform: translateY(4px) scale(1.04, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes trackWellness {
+  0% { background-position: 0 0; }
+  100% { background-position: -40px 0; }
+}
+
+.karakter-wellness {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  mix-blend-mode: multiply;
+  animation: jalanWellness 0.85s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.karakter-wellness.sedang-lompat {
+  animation: lompatWellness 0.65s cubic-bezier(0.28, 0.84, 0.42, 1) forwards !important;
+}
+
+.track-wellness {
+  height: 4px;
+  width: 190px;
+  margin: -4px auto 16px auto;
+  border-radius: 99px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #16a34a 0px,
+    #16a34a 14px,
+    transparent 14px,
+    transparent 24px
+  );
+  animation: trackWellness 0.6s linear infinite;
+  opacity: 0.8;
+}
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
 .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px}
@@ -4892,6 +4945,42 @@ function generateOfficialRefillFormHTML(rec){
         const percent = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
         bar.style.width = percent + '%';
       });
+    }
+  });
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const tombolMulai = Array.from(document.querySelectorAll('button, a'))
+      .find(el => el.textContent && el.textContent.includes('Mulai Wellness Program'));
+
+    if (tombolMulai) {
+      const wadahHero = tombolMulai.closest('div, section') || tombolMulai.parentElement;
+      const figurLama = wadahHero ? wadahHero.querySelector('svg, img') : null;
+
+      if (figurLama) {
+        const imgBaru = document.createElement('img');
+        imgBaru.src = '/wellness-runner.png';
+        imgBaru.alt = 'Peserta Wellness Program';
+        imgBaru.className = 'karakter-wellness';
+        imgBaru.title = 'Sentuh atau klik untuk melompat!';
+
+        figurLama.replaceWith(imgBaru);
+
+        const track = document.createElement('div');
+        track.className = 'track-wellness';
+        imgBaru.insertAdjacentElement('afterend', track);
+
+        function picuLompat() {
+          if (imgBaru.classList.contains('sedang-lompat')) return;
+          imgBaru.classList.add('sedang-lompat');
+          setTimeout(() => {
+            imgBaru.classList.remove('sedang-lompat');
+          }, 650);
+        }
+
+        imgBaru.addEventListener('click', picuLompat);
+        imgBaru.addEventListener('touchstart', picuLompat, { passive: true });
+      }
     }
   });
 </script>
