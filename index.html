@@ -51,7 +51,8 @@
 body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;-webkit-font-smoothing:antialiased}
 
 /* ===== HEADER PUTIH BERSIH ===== */
-header.site-header{background:var(--card);color:var(--ink);padding:14px 24px;border-bottom:1px solid rgba(226,232,240,.9);position:sticky;top:0;z-index:100;box-shadow:0 2px 14px rgba(15,23,42,.04)}
+header.site-header{position:fixed;top:0;left:0;right:0;width:100%;z-index:9999;background:var(--card);color:var(--ink);padding:14px 24px;border-bottom:1px solid rgba(226,232,240,.9);box-shadow:0 2px 14px rgba(15,23,42,.04)}
+.scroll-progress-bar{position:absolute;bottom:0;left:0;height:4px;background:linear-gradient(90deg,#16a34a,#22c55e);width:0%;transition:width .1s ease-out;z-index:10000}
 .wrap{max-width:1180px;margin:auto}
 .brand{display:flex;align-items:center;gap:14px}
 .brand-logo{flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(240,90,72,.25))}
@@ -4863,19 +4864,30 @@ function generateOfficialRefillFormHTML(rec){
   sembunyikanTombolAdmin();
   window.addEventListener('DOMContentLoaded', sembunyikanTombolAdmin);
 
-  // 2. Sinkronisasi otomatis ke Cloudflare KV setiap kali data disimpan
-  const simpanAsli = localStorage.setItem.bind(localStorage);
-  localStorage.setItem = function(key, value) {
-    simpanAsli(key, value);
-    if (key.includes("records") || key.includes("p3k_") || key.includes("wellness") || key.includes("fatigue")) {
-      fetch("/api/kirim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: key, value: value })
-      }).catch(err => console.error("Gagal sinkronisasi ke cloud:", err));
-    }
-  };
+
 })();
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const header = document.querySelector('header.site-header');
+    if (header) {
+      document.body.style.paddingTop = header.offsetHeight + 'px';
+      window.addEventListener('resize', () => {
+        document.body.style.paddingTop = header.offsetHeight + 'px';
+      });
+
+      const bar = document.createElement('div');
+      bar.className = 'scroll-progress-bar';
+      header.appendChild(bar);
+
+      window.addEventListener('scroll', function() {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        const percent = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+        bar.style.width = percent + '%';
+      });
+    }
+  });
 </script>
 
 
