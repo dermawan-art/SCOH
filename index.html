@@ -10,7 +10,33 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <meta name="description" content="Safe Core Occupational Health: platform digital pengelolaan kotak P3K — penggunaan, inspeksi, isi ulang, dan dashboard record.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 56%27%3E%3Cpath d=%27M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z%27 fill=%27%234f9a2a%27/%3E%3Cpath d=%27M21 11h6v6h6v6h-6v6h-6v-6h-6v-6h6z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<script>try{localStorage.getItem('x')}catch(e){var _m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in _m?_m[k]:null},setItem:function(k,v){_m[k]=String(v)},removeItem:function(k){delete _m[k]},clear:function(){_m={}}}})}</script>
+<script>try{localStorage.getItem('x')}catch(e){var _m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in _m?_m[k]:null},setItem:function(k,v){_m[k]=String(v)},removeItem:function(k){delete _m[k]},clear:function(){_m={}}}})}</script>  
+<script>
+    (async function initCloudflareSync() {
+      try {
+        const res = await fetch('/api/sync-all');
+        if (res.ok) {
+          const serverData = await res.json();
+          for (const [key, value] of Object.entries(serverData)) {
+            Storage.prototype.setItem.call(localStorage, key, value);
+          }
+        }
+      } catch (err) {
+        console.error("Gagal memuat data dari Cloudflare:", err);
+      }
+
+      const originalSetItem = localStorage.setItem;
+      localStorage.setItem = function(key, value) {
+        originalSetItem.apply(this, arguments);
+        fetch('/api/sync-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key, value: value })
+        }).catch(err => console.error("Gagal kirim ke Cloudflare:", err));
+      };
+    })();
+  </script>
+
 <style>
 :root{
  --coral:#0f9376;--coral-dark:#5fe0c1;--coral-soft:#1d3a36;--coral-line:#2f5a54;--coral-glow:rgba(79,209,176,.25);
