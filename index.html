@@ -4992,16 +4992,14 @@ function generateOfficialRefillFormHTML(rec){
 
     if (!tombolMulai) return;
 
-    const figurLama = Array.from(document.querySelectorAll('svg, img'))
-      .find(el => 
-        !el.classList.contains('karakter-wellness-svg') && 
-        !tombolMulai.contains(el) &&
-        !el.closest('header') &&
-        el.getBoundingClientRect().height > 100
-      );
+    let target = tombolMulai.previousElementSibling;
+    if (!target && tombolMulai.parentElement) {
+      target = tombolMulai.parentElement.previousElementSibling;
+    }
 
-      if (figurLama) {
-          clearInterval(pasangKarakterBaru);
+    if (target && !target.querySelector('.karakter-wellness-svg')) {
+      clearInterval(pasangKarakterBaru);
+      const figurLama = target;
 
         const wadahKarakter = document.createElement('div');
         wadahKarakter.style.marginBottom = '16px';
