@@ -87,58 +87,95 @@ main{padding:26px 24px 70px;position:relative;z-index:5}
 .panel::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--coral),#4fd1b0)}
 .panel h2{margin:0 0 6px;font-size:21px;font-weight:800;color:var(--ink);letter-spacing:-.3px}
 .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px;line-height:1.5}
-@keyframes jalanWellness {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  25% { transform: translateY(-6px) rotate(1deg); }
-  50% { transform: translateY(0px) rotate(0deg); }
-  75% { transform: translateY(-5px) rotate(-1deg); }
+/* Gerakan ayunan kaki, tangan & kuncir secara terpisah */
+@keyframes langkahKakiKiri {
+  0%, 100% { transform: rotate(-16deg) translateY(0px); }
+  50% { transform: rotate(16deg) translateY(-6px); }
 }
 
-@keyframes lompatWellness {
+@keyframes langkahKakiKanan {
+  0%, 100% { transform: rotate(16deg) translateY(-6px); }
+  50% { transform: rotate(-16deg) translateY(0px); }
+}
+
+@keyframes ayunTanganKiri {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+
+@keyframes ayunTanganKanan {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+
+@keyframes pantulTubuh {
+  0%, 100% { transform: translateY(0px); }
+  25%, 75% { transform: translateY(-4px); }
+}
+
+@keyframes ayunKuncir {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+
+/* Animasi melompat saat disentuh/diklik */
+@keyframes lompatKarakter {
   0%   { transform: translateY(0) scale(1, 1); }
-  15%  { transform: translateY(6px) scale(1.06, 0.92); }
-  45%  { transform: translateY(-48px) scale(0.95, 1.05); }
-  75%  { transform: translateY(4px) scale(1.04, 0.95); }
+  15%  { transform: translateY(8px) scale(1.05, 0.92); }
+  45%  { transform: translateY(-52px) scale(0.96, 1.04); }
+  75%  { transform: translateY(4px) scale(1.03, 0.96); }
   100% { transform: translateY(0) scale(1, 1); }
 }
 
-@keyframes trackWellness {
-  0% { background-position: 0 0; }
-  100% { background-position: -40px 0; }
-}
-
-.karakter-wellness {
-  width: 240px;
-  max-width: 100%;
+.karakter-wellness-svg {
+  width: 350px;
+  max-width: 90%;
   height: auto;
   display: block;
   margin: 0 auto;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  mix-blend-mode: multiply;
-  animation: jalanWellness 0.85s ease-in-out infinite;
-  transform-origin: bottom center;
+  overflow: visible;
 }
 
-.karakter-wellness.sedang-lompat {
-  animation: lompatWellness 0.65s cubic-bezier(0.28, 0.84, 0.42, 1) forwards !important;
+.karakter-wellness-svg #grup-badan {
+  animation: pantulTubuh 0.85s ease-in-out infinite;
 }
 
-.track-wellness {
-  height: 4px;
-  width: 190px;
-  margin: -4px auto 16px auto;
-  border-radius: 99px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    #16a34a 0px,
-    #16a34a 14px,
-    transparent 14px,
-    transparent 24px
-  );
-  animation: trackWellness 0.6s linear infinite;
-  opacity: 0.8;
+.karakter-wellness-svg #kaki-kiri {
+  animation: langkahKakiKiri 0.85s ease-in-out infinite;
+}
+
+.karakter-wellness-svg #kaki-kanan {
+  animation: langkahKakiKanan 0.85s ease-in-out infinite;
+}
+
+.karakter-wellness-svg #lengan-kiri {
+  animation: ayunTanganKiri 0.85s ease-in-out infinite;
+}
+
+.karakter-wellness-svg #lengan-kanan {
+  animation: ayunTanganKanan 0.85s ease-in-out infinite;
+}
+
+.karakter-wellness-svg #kuncir-rambut {
+  animation: ayunKuncir 0.85s ease-in-out infinite;
+}
+
+/* Efek saat disentuh: melompat & kedua tangan terangkat */
+.karakter-wellness-svg.sedang-lompat {
+  animation: lompatKarakter 0.65s cubic-bezier(0.28, 0.84, 0.42, 1) forwards !important;
+}
+.karakter-wellness-svg.sedang-lompat #lengan-kiri {
+  animation: none !important;
+  transform: rotate(135deg);
+  transition: transform 0.2s ease;
+}
+.karakter-wellness-svg.sedang-lompat #lengan-kanan {
+  animation: none !important;
+  transform: rotate(-135deg);
+  transition: transform 0.2s ease;
 }
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
@@ -4958,28 +4995,168 @@ function generateOfficialRefillFormHTML(rec){
       const figurLama = wadahHero ? wadahHero.querySelector('svg, img') : null;
 
       if (figurLama) {
-        const imgBaru = document.createElement('img');
-        imgBaru.src = '/wellness-runner.jpg.jpg';
-        imgBaru.alt = 'Peserta Wellness Program';
-        imgBaru.className = 'karakter-wellness';
-        imgBaru.title = 'Sentuh atau klik untuk melompat!';
+        const wadahKarakter = document.createElement('div');
+        wadahKarakter.style.marginBottom = '16px';
+        wadahKarakter.innerHTML = `
+          <svg class="karakter-wellness-svg" viewBox="0 0 260 360" xmlns="http://w3.org" role="img" aria-label="Peserta Wellness Program">
+            <defs>
+              <!-- Gradasi Kulit Halus -->
+              <linearGradient id="kulitGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#e5b293" />
+                <stop offset="50%" stop-color="#f3c6a8" />
+                <stop offset="100%" stop-color="#d89e7c" />
+              </linearGradient>
+              <linearGradient id="kulitGelap" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#cfa082" />
+                <stop offset="100%" stop-color="#e2b091" />
+              </linearGradient>
+              <!-- Gradasi Kaos & Celana Olahraga -->
+              <linearGradient id="bajuHijau" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#16a34a" />
+                <stop offset="100%" stop-color="#15803d" />
+              </linearGradient>
+              <linearGradient id="celanaHijau" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#15803d" />
+                <stop offset="100%" stop-color="#14532d" />
+              </linearGradient>
+              <!-- Gradasi Rambut -->
+              <linearGradient id="rambutGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#2c1e16" />
+                <stop offset="100%" stop-color="#120c09" />
+              </linearGradient>
+            </defs>
 
-        figurLama.replaceWith(imgBaru);
+            <!-- Efek Angin Kecepatan & Kilau Hijau di Sekeliling -->
+            <g stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" opacity="0.65">
+              <line x1="22" y1="115" x2="68" y2="115" />
+              <line x1="12" y1="145" x2="62" y2="145" />
+              <line x1="28" y1="175" x2="72" y2="175" />
+            </g>
+            <path d="M78 72 L81 80 L89 83 L81 86 L78 94 L75 86 L67 83 L75 80 Z" fill="#22c55e" />
+            <path d="M192 92 L195 100 L203 103 L195 106 L192 114 L189 106 L181 103 L189 100 Z" fill="#16a34a" />
+            <path d="M188 225 L190 231 L196 233 L190 235 L188 241 L186 235 L180 233 L186 231 Z" fill="#4ade80" />
 
-        const track = document.createElement('div');
-        track.className = 'track-wellness';
-        imgBaru.insertAdjacentElement('afterend', track);
+            <!-- Bayangan Lembut di Bawah Sepatu -->
+            <ellipse cx="130" cy="346" rx="44" ry="7" fill="rgba(22, 163, 74, 0.14)" />
+
+            <g id="grup-badan">
+              <!-- KAKI KIRI (Belakang - Langkah Mundur) -->
+              <g id="kaki-kiri" style="transform-origin: 118px 212px;">
+                <!-- Paha & Betis -->
+                <path d="M109 210 L125 210 L123 268 L110 268 Z" fill="url(#kulitGelap)" />
+                <path d="M110 265 L123 265 L121 322 L111 322 Z" fill="url(#kulitGelap)" />
+                <!-- Kaos Kaki Putih -->
+                <path d="M110 315 L122 315 L122 326 L110 326 Z" fill="#f8fafc" />
+                <!-- Sepatu Kets Hijau-Putih -->
+                <path d="M107 325 Q116 321 125 326 L128 338 Q116 341 105 338 Z" fill="#15803d" />
+                <path d="M111 326 L121 326" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                <path d="M105 336 L128 336 L128 341 L105 341 Z" fill="#ffffff" />
+              </g>
+
+              <!-- KAKI KANAN (Depan - Langkah Maju) -->
+              <g id="kaki-kanan" style="transform-origin: 142px 212px;">
+                <!-- Paha & Betis -->
+                <path d="M134 210 L151 210 L149 268 L136 268 Z" fill="url(#kulitGrad)" />
+                <path d="M136 265 L149 265 L148 324 L137 324 Z" fill="url(#kulitGrad)" />
+                <!-- Kaos Kaki Putih -->
+                <path d="M136 316 L149 316 L149 328 L136 328 Z" fill="#ffffff" />
+                <!-- Sepatu Kets Hijau-Putih -->
+                <path d="M134 326 Q143 322 153 327 L156 340 Q143 343 132 340 Z" fill="#16a34a" />
+                <path d="M138 327 L149 327" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                <path d="M132 338 L156 338 L156 343 L132 343 Z" fill="#ffffff" />
+              </g>
+
+              <!-- LENGAN KIRI (Mengayun) -->
+              <g id="lengan-kiri" style="transform-origin: 104px 118px;">
+                <!-- Lengan Baju Pendek -->
+                <path d="M105 112 L88 134 L99 141 L111 122 Z" fill="url(#bajuHijau)" />
+                <path d="M88 134 L99 141" stroke="#ffffff" stroke-width="2.5" />
+                <!-- Lengan Atas & Bawah -->
+                <path d="M90 137 L98 141 L92 178 L83 175 Z" fill="url(#kulitGrad)" />
+                <path d="M83 175 L92 178 L89 212 L81 210 Z" fill="url(#kulitGelap)" />
+                <!-- Tangan -->
+                <ellipse cx="85" cy="215" rx="5.5" ry="7" fill="url(#kulitGelap)" />
+              </g>
+
+              <!-- CELANA PENDEK OLAHRAGA HIJAU + LIS PUTIH -->
+              <path d="M106 184 L154 184 L160 226 L133 226 L130 212 L127 226 L100 226 Z" fill="url(#celanaHijau)" />
+              <!-- Lis Putih Samping Celana -->
+              <path d="M106 184 L100 226 L104 226 L110 184 Z" fill="#ffffff" />
+              <path d="M154 184 L160 226 L156 226 L150 184 Z" fill="#ffffff" />
+              <path d="M100 224 L127 224" stroke="#ffffff" stroke-width="2" />
+              <path d="M133 224 L160 224" stroke="#ffffff" stroke-width="2" />
+
+              <!-- KAOS OLAHRAGA BERKERAH HIJAU-PUTIH -->
+              <path d="M105 110 Q130 106 155 110 L152 186 L108 186 Z" fill="url(#bajuHijau)" />
+              <!-- Panel Putih Samping Baju -->
+              <path d="M105 110 L114 111 L112 186 L108 186 Z" fill="#ffffff" />
+              <path d="M155 110 L146 111 L148 186 L152 186 Z" fill="#ffffff" />
+              <!-- Kerah Polo Putih -->
+              <path d="M119 108 L130 120 L141 108 L136 105 L130 113 L124 105 Z" fill="#ffffff" />
+              <!-- Tulisan WELLNESS di Dada -->
+              <text x="130" y="144" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="9.5" letter-spacing="0.8">WELLNESS</text>
+
+              <!-- LENGAN KANAN + SMARTWATCH HITAM -->
+              <g id="lengan-kanan" style="transform-origin: 156px 118px;">
+                <!-- Lengan Baju Pendek -->
+                <path d="M155 112 L172 134 L161 141 L149 122 Z" fill="url(#bajuHijau)" />
+                <path d="M172 134 L161 141" stroke="#ffffff" stroke-width="2.5" />
+                <!-- Lengan Atas & Bawah -->
+                <path d="M162 141 L170 137 L177 175 L168 178 Z" fill="url(#kulitGrad)" />
+                <path d="M168 178 L177 175 L180 210 L171 212 Z" fill="url(#kulitGrad)" />
+                <!-- Smartwatch Olahraga Hitam -->
+                <rect x="169" y="196" width="13" height="8" rx="2" fill="#0f172a" />
+                <rect x="171.5" y="197.5" width="8" height="5" rx="1" fill="#22c55e" />
+                <!-- Tangan -->
+                <ellipse cx="176" cy="215" rx="5.5" ry="7" fill="url(#kulitGrad)" />
+              </g>
+
+              <!-- RAMBUT KUNCIR KUDA BERGELOMBANG -->
+              <g id="kuncir-rambut" style="transform-origin: 138px 54px;">
+                <path d="M138 52 Q174 42 182 76 Q188 106 164 118 Q172 92 152 72 Z" fill="url(#rambutGrad)" />
+                <path d="M144 58 Q168 56 173 84" stroke="#4a3525" stroke-width="2" fill="none" stroke-linecap="round" />
+                <!-- Ikat Rambut Hijau -->
+                <circle cx="139" cy="54" r="4.5" fill="#16a34a" />
+              </g>
+
+              <!-- LEHER & KEPALA PROPORSI REALISTIS -->
+              <path d="M123 92 L137 92 L138 110 L122 110 Z" fill="url(#kulitGrad)" />
+              <path d="M123 92 Q130 98 137 92" fill="rgba(160, 100, 70, 0.25)" />
+              
+              <!-- Wajah Oval Natural -->
+              <path d="M114 68 Q114 48 130 48 Q146 48 146 68 Q146 88 130 94 Q114 88 114 68 Z" fill="url(#kulitGrad)" />
+              
+              <!-- Rambut Atas & Poni Belah Samping -->
+              <path d="M113 68 Q112 44 130 44 Q148 44 147 68 Q144 54 133 52 Q120 53 113 68 Z" fill="url(#rambutGrad)" />
+              
+              <!-- Alis, Mata, Hidung & Senyum Natural -->
+              <path d="M120 64 Q123 62 126 64" stroke="#2c1e16" stroke-width="1.4" fill="none" stroke-linecap="round" />
+              <path d="M134 64 Q137 62 140 64" stroke="#2c1e16" stroke-width="1.4" fill="none" stroke-linecap="round" />
+              <circle cx="123" cy="68" r="1.8" fill="#1e293b" />
+              <circle cx="137" cy="68" r="1.8" fill="#1e293b" />
+              <!-- Hidung Halus -->
+              <path d="M130 68 L129 76 L132 77" stroke="#c88a68" stroke-width="1.3" fill="none" stroke-linecap="round" />
+              <!-- Bibir Tersenyum -->
+              <path d="M125 82 Q130 86 135 82" stroke="#b91c1c" stroke-width="1.6" fill="none" stroke-linecap="round" />
+            </g>
+          </svg>
+        `;
+
+        const svgBaru = wadahKarakter.firstElementChild;
+        figurLama.replaceWith(wadahKarakter);
 
         function picuLompat() {
-          if (imgBaru.classList.contains('sedang-lompat')) return;
-          imgBaru.classList.add('sedang-lompat');
+          if (svgBaru.classList.contains('sedang-lompat')) return;
+          svgBaru.classList.add('sedang-lompat');
           setTimeout(() => {
-            imgBaru.classList.remove('sedang-lompat');
+            svgBaru.classList.remove('sedang-lompat');
           }, 650);
         }
 
-        imgBaru.addEventListener('click', picuLompat);
-        imgBaru.addEventListener('touchstart', picuLompat, { passive: true });
+        svgBaru.addEventListener('click', picuLompat);
+        svgBaru.addEventListener('touchstart', picuLompat, { passive: true });
+      }
+
       }
     }
   });
