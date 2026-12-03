@@ -4871,6 +4871,12 @@ function generateOfficialRefillFormHTML(rec){
   document.addEventListener('DOMContentLoaded', function() {
     const header = document.querySelector('header.site-header');
     if (header) {
+        header.style.position = 'fixed';
+      header.style.top = '0px';
+      header.style.left = '0px';
+      header.style.width = '100%';
+      header.style.zIndex = '99999';
+
       document.body.style.paddingTop = header.offsetHeight + 'px';
       window.addEventListener('resize', () => {
         document.body.style.paddingTop = header.offsetHeight + 'px';
