@@ -52,7 +52,7 @@ body{margin:0;font-family:"Plus Jakarta Sans","Segoe UI",Arial,sans-serif;backgr
 
 /* ===== HEADER PUTIH BERSIH ===== */
 header.site-header{position:fixed;top:0;left:0;right:0;width:100%;z-index:9999;background:var(--card);color:var(--ink);padding:14px 24px;border-bottom:1px solid rgba(226,232,240,.9);box-shadow:0 2px 14px rgba(15,23,42,.04)}
-.scroll-progress-bar{position:absolute;bottom:0;left:0;height:4px;background:linear-gradient(90deg,#16a34a,#22c55e);width:0%;transition:width .1s ease-out;z-index:10000}
+.scroll-progress-bar{position:absolute;bottom:0;left:0;height:4px;background:linear-gradient(90deg,#0b6dff 0%,#00a8ff 45%,#4fd2ff 80%,#b8f3ff 100%);box-shadow:0 0 6px #00c3ff,0 0 14px rgba(0,170,255,.85),0 0 28px rgba(0,140,255,.55);width:0%;transition:width .1s ease-out;z-index:10000}
 .wrap{max-width:1180px;margin:auto}
 .brand{display:flex;align-items:center;gap:14px}
 .brand-logo{flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(240,90,72,.25))}
@@ -1047,6 +1047,102 @@ html[data-theme="dark"] #welcome{background:rgba(2,8,34,.80)}
 @media(prefers-reduced-motion:reduce){.wc-logo,.wc-title span,.wc-sub,.wc-bar i{animation-duration:.01s;animation-delay:0s}}
 @media print{#welcome{display:none!important}}
 </style>
+<style id="scPatchCss">
+/* ===== Perbaikan: garis scroll biru neon, hero HP, kartu modul masuk ke isi ===== */
+.scroll-progress-bar{background:linear-gradient(90deg,#0b6dff 0%,#00a8ff 45%,#4fd2ff 80%,#b8f3ff 100%)!important;box-shadow:0 0 6px #00c3ff,0 0 14px rgba(0,170,255,.85),0 0 28px rgba(0,140,255,.55)!important}
+.wg-back{display:none}
+body.wg-open .wg-back{display:flex;align-items:center;gap:12px;margin:4px 0 14px;position:sticky;top:calc(var(--hdr,72px) + 6px);z-index:20}
+.wg-back button{font:inherit;font-size:13.5px;font-weight:800;color:#fff;cursor:pointer;padding:9px 16px;border-radius:999px;border:1.5px solid #4fd2ff;background:rgba(6,28,90,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 0 6px #00c3ff,0 0 16px rgba(0,160,255,.55),inset 0 0 12px rgba(0,170,255,.2)}
+.wg-back button:hover{background:rgba(79,210,255,.28)}
+.wg-back b{color:#fff;font-size:16px;text-shadow:0 0 8px rgba(0,190,255,.8)}
+body.wg-open #atas,body.wg-open #wgCards{display:none!important}
+@media(max-width:800px){
+ .lp-hero{padding:0 14px 8px!important}
+ .lp-hero .lp-in:first-child{display:flex!important;flex-direction:column!important;gap:0!important;min-height:0!important;padding:8px 0 4px!important}
+ .lp-hero .lp-copy{width:100%}
+ .lp-hero h2.lp-brand{font-size:clamp(30px,10.5vw,52px)!important;margin:0 0 8px!important}
+ .lp-hero .lp-copy .lp-btn{padding:8px 13px!important;font-size:12.5px!important}
+ .lp-hero .lp-copy .lp-btn.alt{display:none!important}
+ .lp-scroll{display:none!important}
+ .lp-visual{display:flex!important;flex-direction:column;align-items:center;width:100%;translate:none!important}
+ .lp-copy{translate:none!important}
+ .lp-visual .medal-host{margin:0!important;max-width:none!important;width:100%}
+ .lp-visual .medal-host .medal-stage{min-height:0!important;height:auto!important;overflow:visible}
+ .medal-host .medal-wrap{transform:scale(.62);transform-origin:center center;margin:-64px 0}
+ .lp-visual .medal-hint{margin-top:2px!important;font-size:12px!important}
+ .lp-hero .lp-papan{width:100%;min-height:0!important;padding:10px 14px!important;margin-top:6px}
+ .lp-hero .lp-papan small{font-size:14px!important}
+ .lp-hero .lp-papan .n{font-size:clamp(44px,15vw,64px)!important;margin:2px 0!important}
+}
+</style>
+<style id="wlDeptCss">
+.wl-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.wl-chip{padding:7px 13px;border-radius:999px;border:1.5px solid var(--line);font-size:13px;font-weight:700;line-height:1.2}
+.wl-chip.miss{color:var(--red);background:var(--red2);border-color:var(--red)}
+.wl-chip.ok{color:var(--green);background:var(--green2);border-color:var(--green)}
+.wl-chip small{font-weight:600;opacity:.85}
+.wl-dsel{font:inherit;font-size:12.5px;padding:5px 8px;border-radius:8px;max-width:190px}
+</style>
+<style>
+/* ===== Klasemen pemenang (tabel, bukan kartu) ===== */
+.wl-klas-wrap{overflow-x:auto}
+.wl-klas{width:100%;border-collapse:collapse;font-size:13.5px;color:#fff}
+.wl-klas thead th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#9fe3ff;text-align:left;padding:6px 8px;border-bottom:1.5px solid rgba(110,205,255,.55)}
+.wl-klas tr.grp th{text-align:left;font-size:12.5px;color:#8fe9ff;padding:12px 8px 5px;border-bottom:1px solid rgba(110,205,255,.4);text-shadow:0 0 8px rgba(0,170,255,.6)}
+.wl-klas td{padding:6px 8px;border-bottom:1px dashed rgba(110,205,255,.22)}
+.wl-klas td.km{text-align:right;font-weight:700;white-space:nowrap}
+.wl-klas .nik{opacity:.7;font-weight:400}
+.wl-klas tr.r1 td{font-weight:800;background:rgba(255,215,90,.12)}
+.wl-klas tr.empty td{color:#cfe9f7;opacity:.75;font-size:12.5px}
+.wl-klas-note{margin-top:8px;font-size:11.5px;color:#cfe9f7;opacity:.8}
+.lp-klas{background:rgba(6,28,90,.30);border:1px solid rgba(110,205,255,.45);border-radius:14px;padding:16px 18px;margin:0 0 22px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.lp-hero h2.lp-klas-t{font-size:clamp(1.2rem,3.2vw,1.7rem);line-height:1.2;margin:0 0 4px;color:#fff;text-shadow:0 0 6px #00c3ff,0 0 20px rgba(0,150,255,.7)}
+.lp-klas-s{font-size:13px;color:#d9f1ff;margin:0 0 8px}
+.lp-klas .wl-klas{font-size:13px}
+</style>
+<style>
+/* ===== Panel hero gabungan: peserta + departemen belum mendaftar (transparan) ===== */
+.lp-info{background:transparent;border:1.5px solid #4fd2ff;border-radius:18px;padding:18px 20px;margin:0 0 22px;color:#fff;box-shadow:0 0 6px #00c3ff,0 0 22px rgba(0,160,255,.45),inset 0 0 14px rgba(0,170,255,.18)}
+.lp-info-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px dashed rgba(110,205,255,.55)}
+.lp-info-l{display:flex;flex-direction:column;gap:2px}
+.lp-info-l small{font-size:clamp(13px,3.4vw,17px);font-weight:600;color:#fff;text-shadow:0 0 8px rgba(0,150,255,.6)}
+.lp-info-l #lpBulan{color:#d9f1ff;font-weight:700}
+.lp-n{font-size:clamp(44px,9vw,72px);font-weight:800;line-height:1;color:#8fe9ff;text-shadow:0 0 6px #00c3ff,0 0 22px rgba(0,170,255,.8)}
+.lp-hero h2.lp-info-t{font-size:clamp(1.05rem,2.6vw,1.35rem);line-height:1.25;margin:0 0 4px;color:#fff;text-shadow:0 0 6px #00c3ff,0 0 18px rgba(0,150,255,.7)}
+.lp-info-s{font-size:13px;color:#d9f1ff;margin:0 0 10px}
+.lp-chips{display:flex;flex-wrap:wrap;gap:7px}
+.lp-chips span{background:transparent;border:1px solid rgba(255,120,120,.8);color:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;text-shadow:0 1px 4px rgba(0,20,80,.8);box-shadow:0 0 6px rgba(255,90,90,.35)}
+.lp-chips span.ok{border-color:rgba(110,230,170,.8);box-shadow:0 0 6px rgba(80,220,150,.35)}
+/* tabel klasemen (tab Pemenang): latar transparan */
+.wl-klas,.wl-klas thead,.wl-klas tbody,.wl-klas tr,.wl-klas th,.wl-klas td{background:transparent!important}
+.wl-klas tr.r1 td{background:rgba(255,215,90,.14)!important}
+</style>
+<style id="lpInfoCss">
+/* ===== Panel hero: jelas dibaca di mode siang & malam, tetap transparan ===== */
+.lp-hero .lp-in:first-child{min-height:0!important;padding-top:24px!important;padding-bottom:8px!important}
+.lp-hero{padding-bottom:16px!important}
+.lp-hero .lp-in.lp-cards{margin-top:20px}
+.lp-scroll{margin-top:14px!important}
+html[data-theme] .lp-info,html[data-theme="light"] .lp-info,html[data-theme="dark"] .lp-info{background:rgba(3,16,58,.42)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff}
+html[data-theme="light"] .lp-info{background:rgba(3,16,58,.50)!important}
+.lp-info,.lp-info *{text-shadow:0 1px 3px rgba(0,8,40,.95),0 0 10px rgba(0,8,40,.7)}
+.lp-info-l small{font-size:clamp(15px,3.6vw,18px);font-weight:700;color:#fff}
+.lp-info-l #lpBulan{color:#bfeaff;font-weight:800}
+.lp-n{font-size:clamp(48px,9vw,76px)}
+.lp-hero h2.lp-info-t{font-size:clamp(1.25rem,3vw,1.6rem);font-weight:800}
+.lp-info-s{font-size:14.5px;font-weight:600;color:#fff;line-height:1.45;margin-bottom:12px}
+.lp-info-h{margin:12px 0 7px;font-size:14.5px;font-weight:800;color:#bfeaff;letter-spacing:.01em}
+.lp-chips span{font-size:14px;font-weight:700;color:#fff;padding:5px 12px;background:rgba(3,16,58,.35);border:1.5px solid rgba(255,130,130,.95)}
+.lp-chips.done span{border-color:rgba(110,235,175,.95);box-shadow:0 0 6px rgba(80,220,150,.4)}
+.lp-chips span em{font-style:normal;font-weight:800;font-size:12px;margin-left:4px;padding:1px 7px;border-radius:999px;background:rgba(110,235,175,.28)}
+.lp-chips span.none{border-color:rgba(190,230,255,.6);box-shadow:none;font-weight:600}
+</style>
+<style id="wlPosterCss">
+.wl-poster-box{margin:12px 0 4px}
+.wl-poster-box summary{cursor:pointer;font-weight:800;font-size:13.5px;margin-bottom:8px}
+.lp-info-act{margin-top:14px}
+#wlPosterPrev{display:block;width:100%;max-width:380px;height:auto;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
+</style>
 </head>
 <body>
 <div id="welcome" role="presentation" aria-hidden="true"><div class="wc-in">
@@ -1133,7 +1229,16 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
 
 <section class="lp-hero no-print" id="atas"><div class="lp-in">
  <div class="lp-copy" data-speed=".10">
-  <h2 class="lp-brand">SAFE CORE</h2>
+  <div class="lp-info" id="lpInfo">
+   <div class="lp-info-top"><div class="lp-info-l"><small>Peserta Wellness Program terdaftar</small><small id="lpBulan">Bulan ini</small></div><div class="lp-n" id="lpPeserta">0</div></div>
+   <h2 class="lp-info-t">🏢 Status Departemen</h2>
+   <div class="lp-info-s" id="lpDeptSum"></div>
+   <h3 class="lp-info-h" id="lpDeptMissH">⛔ Belum mendaftar</h3>
+   <div class="lp-chips miss" id="lpDeptMissing"></div>
+   <h3 class="lp-info-h" id="lpDeptDoneH">✅ Sudah mendaftar</h3>
+   <div class="lp-chips done" id="lpDeptDone"></div>
+   <div class="lp-info-act"><button type="button" class="lp-btn" onclick="wlPosterDownload('pub')">🖼 Unduh Poster</button> <button type="button" class="lp-btn" onclick="wlUpdCopy('pub')">📋 Salin Narasi</button></div>
+  </div>
   <button type="button" class="lp-btn" data-go="wellness">Mulai Wellness Program</button><button type="button" class="lp-btn alt" onclick="scOpenSend()">📤 Kirim ke Admin</button>
   <div class="lp-scroll" aria-hidden="true">Gulir ke bawah ↓</div>
  </div>
@@ -1188,9 +1293,6 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
   <div class="medal-hint" id="medalHint">Sentuh medali ✨</div>
 </section>
   </div>
- <aside class="lp-papan" aria-label="Papan keselamatan">
-  <small>Peserta Wellness Program terdaftar</small><div class="n" id="lpPeserta">0</div><small id="lpBulan">Bulan ini</small>
- </aside>
  </div>
 </div>
 </section>
@@ -1205,10 +1307,11 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
 
  <!-- TAB 01: WELLNESS PROGRAM (TERBUKA BEBAS) -->
  <section id="wellness" class="tab-content">
+  <div class="wg-back no-print" id="wgBack"><button type="button" id="wgBackBtn">← Kembali</button><b id="wgBackTitle"></b></div>
   <div class="wg no-print" id="wgCards" role="tablist" aria-label="Kelompok Wellness Program">
-   <button type="button" class="wg-card on" data-wg="pub" role="tab" aria-selected="true"><span class="wg-ic">🏆</span><span class="wg-t">Pemenang</span><span class="wg-d">Juara tiap kategori bulan ini</span><span class="wg-go">Buka →</span></button>
-   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false"><span class="wg-ic">📝</span><span class="wg-t">Pendaftaran Peserta</span><span class="wg-d">Daftar di awal bulan, tutup tanggal 7</span><span class="wg-go">Buka →</span></button>
+   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false"><span class="wg-ic">📝</span><span class="wg-t">Pendaftaran Peserta</span><span class="wg-d">Daftar tanggal 1–6, tanggal 7 pertandingan berjalan</span><span class="wg-go">Buka →</span></button>
    <button type="button" class="wg-card" data-wg="lap" role="tab" aria-selected="false"><span class="wg-ic">👟</span><span class="wg-t">Laporan Aktivitas</span><span class="wg-d">Kirim jarak jalan cepat &amp; bukti Strava</span><span class="wg-go">Buka →</span></button>
+   <button type="button" class="wg-card" data-wg="pub" role="tab" aria-selected="false"><span class="wg-ic">🏆</span><span class="wg-t">Pemenang</span><span class="wg-d">Klasemen &amp; juara tiap kategori</span><span class="wg-go">Buka →</span></button>
   </div>
   <!-- PEMENANG PER KATEGORI USIA (publik, tampilan sama dengan Dashboard) -->
   <div class="p3-card no-print" id="wlPub">
@@ -1219,7 +1322,7 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
    </div>
    <div id="wlPubStatus" class="wl-status"></div>
    <h4 class="wl-h" id="wlPubTitle"></h4>
-   <div id="wlPubWinners" class="p3-grid"></div>
+   <div id="wlPubWinners"></div>
   </div>
 
   <div class="panel">
@@ -1234,6 +1337,7 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
     <div class="field"><label for="wlRegPhone">No HP *</label><input id="wlRegPhone" type="tel" placeholder="08xxxxxxxxxx"></div>
     <div class="field"><label for="wlRegGender">Jenis Kelamin *</label><select id="wlRegGender"><option value="">— Pilih —</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
     <div class="field"><label for="wlRegDob">Tanggal Lahir * <span style="font-weight:400;color:var(--muted)">(untuk kategori usia)</span></label><input id="wlRegDob" type="date"></div>
+    <div class="field"><label for="wlRegDept">Departemen *</label><select id="wlRegDept"><option value="">— Pilih —</option><option value="Bisnis Control">Bisnis Control</option><option value="Environment">Environment</option><option value="Eksplorasi">Eksplorasi</option><option value="Finance">Finance</option><option value="Grade Control">Grade Control</option><option value="HRGA">HRGA</option><option value="IT">IT</option><option value="Logistik">Logistik</option><option value="Management">Management</option><option value="Mine Geologi">Mine Geologi</option><option value="MSC">MSC</option><option value="ER, Govrel &amp; Sustain">ER, Govrel &amp; Sustain</option><option value="MPE">MPE</option><option value="OHST">OHST</option><option value="Outer Project">Outer Project</option><option value="Plant">Plant</option><option value="Preparasi &amp; Lab">Preparasi &amp; Lab</option><option value="Produksi">Produksi</option><option value="Purchasing">Purchasing</option><option value="Quality Control">Quality Control</option><option value="Security">Security</option><option value="Shipping">Shipping</option><option value="Lainnya">Lainnya</option></select></div>
    </div>
    <div class="actions"><button type="button" id="wlRegBtn" class="btn primary" onclick="registerWellness()">Daftar Sebagai Peserta</button></div>
   </div>
@@ -1716,6 +1820,38 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
      <div id="p3Boxes"></div>
     </div>
 
+    <!-- WELLNESS: Departemen belum mendaftar -->
+    <div class="p3-card no-print" id="wlDeptCard">
+     <h3>🏢 Departemen Belum Mendaftar Wellness <span style="font-weight:500;font-size:13px;color:var(--muted)">(gabungan PT TBP &amp; PT GPS)</span></h3>
+     <div class="p3-form">
+      <div class="field"><label for="wlDeptMonth">Bulan</label><input id="wlDeptMonth" type="month" onchange="wlDeptTouched=true;renderWlDept()"></div>
+      <div class="field"><label>&nbsp;</label><button type="button" class="btn" onclick="wlDeptCopy('adm')">📋 Salin Daftar</button></div>
+      <div class="field"><label>&nbsp;</label><button type="button" class="btn primary" onclick="wlPosterDownload()">🖼 Unduh Poster (PNG)</button></div>
+     </div>
+     <div id="wlDeptSum" class="wl-status"></div>
+     <details class="wl-poster-box" open><summary>📣 Update harian untuk WhatsApp (teks + poster)</summary>
+      <textarea id="wlUpdText" rows="16" style="width:100%;font:inherit;font-size:13px;line-height:1.45;padding:10px;border-radius:10px" oninput="wlUpdDirty=true"></textarea>
+      <div class="actions" style="margin-top:8px;flex-wrap:wrap">
+       <button type="button" class="btn" onclick="wlUpdCopy()">📋 Salin Teks</button>
+       <button type="button" class="btn" onclick="wlPosterDownload()">🖼 Unduh Poster</button>
+       <button type="button" class="btn primary" onclick="wlUpdShare()">📤 Bagikan Poster + Teks</button>
+       <button type="button" class="btn" onclick="wlUpdDirty=false;wlUpdRender(true)">🔄 Muat Ulang Teks</button>
+      </div>
+      <div style="margin-top:10px;font-size:12.5px;color:var(--muted)">Kirim teks ke WhatsApp (lalu lampirkan poster yang sudah diunduh):</div>
+      <div class="actions" id="wlUpdWA" style="margin-top:6px;flex-wrap:wrap"></div>
+     </details>
+     <details class="wl-poster-box" open><summary>🖼 Pratinjau poster untuk karyawan</summary><canvas id="wlPosterPrev" width="1080" height="1350" aria-label="Pratinjau poster departemen belum mendaftar"></canvas></details>
+     <h4 class="wl-h">⛔ Belum ada peserta terdaftar</h4>
+     <div id="wlDeptMissing" class="wl-chips"></div>
+     <h4 class="wl-h">✅ Sudah ada peserta</h4>
+     <div id="wlDeptDone" class="wl-chips"></div>
+     <div id="wlDeptNote" style="margin-top:12px;font-size:12.5px;color:var(--muted)"></div>
+     <div id="wlDeptFixBox" style="display:none">
+      <h4 class="wl-h">✏️ Lengkapi Departemen Peserta (<span id="wlDeptFixN">0</span> belum diisi)</h4>
+      <div class="table-wrap"><table style="min-width:560px"><thead><tr><th>No Induk</th><th>Nama</th><th>PT</th><th>Departemen</th></tr></thead><tbody id="wlDeptFix"></tbody></table></div>
+     </div>
+    </div>
+
     <!-- WELLNESS: Rekap bulanan & Pemenang -->
     <div class="p3-card no-print" id="wlDash">
      <h3>🏃 Wellness Program — Rekap Bulanan &amp; Pemenang</h3>
@@ -1733,7 +1869,7 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
      <h4 class="wl-h">🗓 Riwayat Pemenang Bulanan (bulan yang sudah selesai)</h4>
      <div class="table-wrap"><table style="min-width:720px"><thead><tr><th>Bulan</th><th>Pria 40+</th><th>Pria &lt;40</th><th>Wanita (semua umur)</th><th>Peringkat Teratas</th></tr></thead><tbody id="wlHistory"></tbody></table></div>
      <h4 class="wl-h">👥 Peserta Terdaftar</h4>
-     <div class="table-wrap"><table style="min-width:640px"><thead><tr><th>No Induk</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Kategori</th><th>Tgl daftar</th><th></th></tr></thead><tbody id="wlRegList"></tbody></table></div>
+     <div class="table-wrap"><table style="min-width:640px"><thead><tr><th>No Induk</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Departemen</th><th>Kategori</th><th>Tgl daftar</th><th></th></tr></thead><tbody id="wlRegList"></tbody></table></div>
      <h4 class="wl-h">🗂 Record Laporan</h4>
      <div class="table-wrap"><table style="min-width:720px"><thead><tr><th>Tanggal</th><th>No Induk</th><th>Nama</th><th>Jarak</th><th>Durasi</th><th>Strava</th><th>Selfie</th><th></th></tr></thead><tbody id="wlRecords"></tbody></table></div>
     </div>
@@ -4205,10 +4341,10 @@ function seedDemoData(){
 }
 
 /* ==========================================================================
-   WELLNESS PROGRAM — pendaftaran peserta (tutup otomatis tgl 7), laporan jarak,
+   WELLNESS PROGRAM — pendaftaran peserta (tutup otomatis setelah tgl 6; tgl 7 pertandingan berjalan), laporan jarak,
    pemenang per kategori setiap akhir bulan (Penyimpanan Lokal)
    ========================================================================== */
-const WELLNESS_REG_CLOSE_DAY = 7;
+const WELLNESS_REG_CLOSE_DAY = 6;
 const WELLNESS_CATEGORIES = [
  {id:"L40", label:"Pria 40 tahun ke atas",    sex:"L", test:a => a >= 40},
  {id:"L39", label:"Pria di bawah 40 tahun",   sex:"L", test:a => a < 40},
@@ -4264,17 +4400,18 @@ function registerWellness(){
  if(!st.open && !wlAdmin()){ alert("Pendaftaran bulan ini sudah ditutup (batas tanggal " + WELLNESS_REG_CLOSE_DAY + "). Dibuka kembali " + st.nextOpen + "."); wlRefreshReg(); return; }
  const need = (id, msg) => { alert(msg); $(id).focus(); };
  const company = $("wlRegCompany").value, nik = $("wlRegNik").value.trim(), name = $("wlRegName").value.trim(), phone = $("wlRegPhone").value.trim();
- const gender = $("wlRegGender").value, dob = $("wlRegDob").value;
+ const gender = $("wlRegGender").value, dob = $("wlRegDob").value, dept = $("wlRegDept") ? $("wlRegDept").value : "";
  if(!nik) return need("wlRegNik", "Mohon isi No Induk Karyawan.");
  if(!name) return need("wlRegName", "Mohon isi Nama Karyawan.");
  if(!phone) return need("wlRegPhone", "Mohon isi No HP.");
  if(!gender) return need("wlRegGender", "Mohon pilih Jenis Kelamin.");
+ if($("wlRegDept") && !dept) return need("wlRegDept", "Mohon pilih Departemen.");
  const age = wlAge(dob); if(age == null || age < 16 || age > 80) return need("wlRegDob", "Mohon isi Tanggal Lahir yang valid (usia 16–80 tahun).");
  const regs = getWellnessRegs();
  if(regs.some(g => g.month === st.month && g.company === company && g.nikKey === wlNorm(nik))){ alert("No Induk " + nik + " sudah terdaftar sebagai peserta " + wlMonthLabel(st.month) + "."); return; }
- regs.unshift({id:"REG-" + Date.now(), createdAt:new Date().toISOString(), month:st.month, company, nik, nikKey:wlNorm(nik), name, phone, gender, dob});
+ regs.unshift({id:"REG-" + Date.now(), createdAt:new Date().toISOString(), month:st.month, company, nik, nikKey:wlNorm(nik), name, phone, gender, dob, dept});
  if(!setWellnessRegs(regs))return;
- ["wlRegNik", "wlRegName", "wlRegPhone", "wlRegGender", "wlRegDob"].forEach(id => $(id).value = "");
+ ["wlRegNik", "wlRegName", "wlRegPhone", "wlRegGender", "wlRegDob", "wlRegDept"].forEach(id => $(id).value = "");
  $("wlCompany").value = company; $("wlNik").value = nik; $("wlName").value = name; $("wlPhone").value = phone; wlPrefill();
  wlRefreshReg(); showToast("Pendaftaran berhasil. " + name + " terdaftar sebagai peserta " + wlMonthLabel(st.month) + ".");
  if(wlAdmin())renderWellnessDashboard();
@@ -4384,6 +4521,25 @@ function wlWinnersHTML(people, showNik){
   : '<div style="color:var(--muted);font-size:12.5px">Belum ada peserta</div>') + (c.note ? '<div style="color:var(--muted);font-size:11.5px;margin-top:6px">' + escapeHTML(c.note) + '</div>' : "") + '</div>').join("");
 }
 
+/* Klasemen (tabel, bukan kartu): per kategori + peringkat teratas */
+function wlKlasemenHTML(people, showNik, perCat){
+ perCat = perCat || 3;
+ const medal = ["🥇","🥈","🥉","4️⃣","5️⃣"];
+ const groups = WELLNESS_CATEGORIES.map(c => ({label:c.label, list:people.filter(p => p.cat && p.cat.id === c.id).slice(0, perCat)}));
+ groups.push({label:"Peringkat Teratas (Semua Peserta)", list:wlTopList(people)});
+ return '<div class="wl-klas-wrap"><table class="wl-klas"><thead><tr><th style="width:44px">#</th><th>Nama</th><th style="text-align:right">Jarak</th></tr></thead><tbody>' + groups.map(g =>
+  '<tr class="grp"><th colspan="3">' + escapeHTML(g.label) + '</th></tr>' + (g.list.length ? g.list.map((p, i) =>
+   '<tr class="r' + (i + 1) + '"><td>' + medal[i] + '</td><td>' + escapeHTML(p.name) + (showNik ? ' <span class="nik">(' + escapeHTML(p.nik) + ')</span>' : '') + '</td><td class="km">' + wlKm(p.km) + '</td></tr>').join("")
+   : '<tr class="empty"><td colspan="3">Belum ada peserta</td></tr>')).join("") + '</tbody></table>' +
+  '<div class="wl-klas-note">Peringkat 1–5 menurut kilometer pencapaian. Perusahaan tidak berpengaruh.</div></div>';
+}
+function renderLpKlas(month, people){
+ const t = document.getElementById("lpKlasB"); if(!t) return;
+ const ended = Date.now() > wlMonthEnd(month).getTime(), s = document.getElementById("lpKlasS");
+ if(s) s.textContent = (ended ? "Pemenang " : "Pemimpin sementara ") + wlMonthLabel(month) + (ended ? "" : " • pemenang diumumkan setelah akhir bulan");
+ t.innerHTML = wlKlasemenHTML(people, false, 3);
+}
+
 function renderWellnessDashboard(){
  if(!$("wlBoard"))return;
  if(!$("wlMonth").value) $("wlMonth").value = wlMonthKey(new Date());
@@ -4411,8 +4567,8 @@ function renderWellnessDashboard(){
  }).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada bulan yang selesai. Pemenang akan muncul di sini setelah akhir bulan.</td></tr>';
  $("wlRegList").innerHTML = A.regs.length ? A.regs.slice().sort((a, b) => a.name.localeCompare(b.name)).map(g => {
   const age = wlAge(g.dob, A.ref), cat = wlCategory(g.gender, age);
-  return '<tr><td>' + escapeHTML(g.nik) + '</td><td>' + escapeHTML(g.name) + '</td><td>' + (g.gender === "L" ? "L" : "P") + '</td><td>' + (age == null ? "-" : age) + '</td><td>' + (cat ? escapeHTML(cat.label) : "-") + '</td><td>' + escapeHTML(String(g.createdAt || "").slice(0, 10)) + '</td><td><button type="button" class="btn sm danger" onclick="wlDeleteReg(\'' + g.id + '\')">Hapus</button></td></tr>';
- }).join("") : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Belum ada peserta terdaftar pada bulan ini.</td></tr>';
+  return '<tr><td>' + escapeHTML(g.nik) + '</td><td>' + escapeHTML(g.name) + '</td><td>' + (g.gender === "L" ? "L" : "P") + '</td><td>' + (age == null ? "-" : age) + '</td><td>' + deptSel(g.id, g.dept || "") + '</td><td>' + (cat ? escapeHTML(cat.label) : "-") + '</td><td>' + escapeHTML(String(g.createdAt || "").slice(0, 10)) + '</td><td><button type="button" class="btn sm danger" onclick="wlDeleteReg(\'' + g.id + '\')">Hapus</button></td></tr>';
+ }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Belum ada peserta terdaftar pada bulan ini.</td></tr>';
  $("wlRecords").innerHTML = A.recs.slice().sort((a, b) => (b.date + b.createdAt) < (a.date + a.createdAt) ? -1 : 1).slice(0, 100).map(r =>
   '<tr><td>' + escapeHTML(r.date) + '</td><td>' + escapeHTML(r.nik) + '</td><td>' + escapeHTML(r.name) + '</td><td>' + wlKm(Number(r.distanceKm) || 0) + '</td><td>' + wlMin(Number(r.durationMin) || 0) + '</td><td>' +
   (r.strava ? '<img class="wl-thumb" src="' + r.strava + '" alt="Strava" onclick="wlView(\'' + r.id + '\',\'strava\')">' : "-") + '</td><td>' +
@@ -5178,7 +5334,7 @@ function render(){
  document.getElementById("wlPubStatus").innerHTML='<span class="badge '+(ended?"ok":"warn")+'">'+(ended?"Selesai":"Berjalan")+'</span> '+escapeHTML(lbl)+(ended?" — hasil final":" — berakhir "+wlMonthEnd(month).toLocaleDateString("id-ID",{day:"numeric",month:"long"}));
  document.getElementById("wlPubTitle").textContent=ended?"🏆 Pemenang "+lbl+" per Kategori":"🏁 Pemimpin Sementara "+lbl+" (pemenang diumumkan setelah akhir bulan)";
  var medal=["🥇","🥈","🥉"];
- document.getElementById("wlPubWinners").innerHTML=wlWinnersHTML(people,false);
+ document.getElementById("wlPubWinners").innerHTML=wlKlasemenHTML(people,false,3);renderLpKlas(month,people);
 }
 try{
  document.getElementById("wlPubMonth").addEventListener("change",function(){touched=true;render()});
@@ -5713,5 +5869,221 @@ D.addEventListener('pointerdown',function(e){var b=e.target.closest&&e.target.cl
  b.appendChild(sp);setTimeout(function(){sp.remove()},700)});
 stagger();sync();pinCheck();px();
 })();</script>
+<script>
+/* Kartu modul Wellness: klik = masuk ke isinya (bukan gulir ke bawah) */
+(function(){
+ var D=document,GK=['daftar','lap','pub','dept'],T={pub:'🏆 Pemenang',daftar:'📝 Pendaftaran Peserta',lap:'👟 Laporan Aktivitas',dept:'🏢 Departemen'};
+ function gEl(k){if(k==='dept')return D.getElementById('wlDeptPub');var e=k==='pub'?D.getElementById('wlPub'):D.getElementById(k==='daftar'?'wl-daftar':'wl-laporan');return k==='pub'?e:(e&&e.closest('.panel'))}
+ function show(k){GK.forEach(function(x){var e=gEl(x);if(!e)return;e.classList.toggle('wg-off',x!==k);e.classList.remove('wg-in')});
+  D.querySelectorAll('.wg-card').forEach(function(c){var on=c.dataset.wg===k;c.classList.toggle('on',on);c.setAttribute('aria-selected',on?'true':'false')})}
+ function openG(k){show(k);D.body.classList.add('wg-open');var t=D.getElementById('wgBackTitle');if(t)t.textContent=T[k]||'';window.scrollTo(0,0)}
+ function home(){D.body.classList.remove('wg-open');GK.forEach(function(x){var e=gEl(x);if(e)e.classList.add('wg-off')});
+  D.querySelectorAll('.wg-card').forEach(function(c){c.classList.remove('on');c.setAttribute('aria-selected','false')})}
+ D.addEventListener('click',function(ev){var c=ev.target.closest&&ev.target.closest('.wg-card');if(!c)return;
+  ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();openG(c.dataset.wg)},true);
+ var b=D.getElementById('wgBackBtn');if(b)b.addEventListener('click',function(){home();window.scrollTo(0,0)});
+ var o=window.switchTab;if(typeof o==='function')window.switchTab=function(id){o(id);home()};
+ home();
+})();
+</script>
+<script>
+/* ===== Kartu: Departemen belum mendaftar Wellness (gabungan PT TBP & PT GPS) ===== */
+var WL_DEPTS = ["Bisnis Control", "Environment", "Eksplorasi", "Finance", "Grade Control", "HRGA", "IT", "Logistik", "Management", "Mine Geologi", "MSC", "ER, Govrel & Sustain", "MPE", "OHST", "Outer Project", "Plant", "Preparasi & Lab", "Produksi", "Purchasing", "Quality Control", "Security", "Shipping", "Lainnya"];
+var wlDeptTouched = false;
+function wlDeptData(m){
+ var regs = getWellnessRegs().filter(function(g){ return g.month === m; }), cnt = {}, none = [];
+ regs.forEach(function(g){ var d = String(g.dept || "").trim(); if(!d){ none.push(g); return; } cnt[d] = (cnt[d] || 0) + 1; });
+ var check = WL_DEPTS.filter(function(d){ return d !== "Lainnya"; });
+ var miss = check.filter(function(d){ return !cnt[d]; });
+ var done = WL_DEPTS.filter(function(d){ return cnt[d]; }).concat(Object.keys(cnt).filter(function(d){ return WL_DEPTS.indexOf(d) < 0; }));
+ return {m:m, regs:regs, cnt:cnt, none:none, check:check, miss:miss, done:done};
+}
+function wlDeptFill(D, ids){
+ $(ids[0]).innerHTML = '<span class="badge ' + (D.miss.length ? "warn" : "ok") + '">' + (D.miss.length ? D.miss.length + " departemen belum mendaftar" : "Semua departemen sudah mendaftar") + '</span> ' +
+  escapeHTML(wlMonthLabel(D.m)) + " — " + D.regs.length + " peserta terdaftar, " + (D.check.length - D.miss.length) + " dari " + D.check.length + " departemen sudah ada peserta";
+ $(ids[1]).innerHTML = D.miss.length ? D.miss.map(function(d){ return '<span class="wl-chip miss">' + escapeHTML(d) + '</span>'; }).join("") : '<span style="color:var(--muted)">Tidak ada. Semua departemen sudah memiliki peserta.</span>';
+ $(ids[2]).innerHTML = D.done.length ? D.done.map(function(d){ return '<span class="wl-chip ok">' + escapeHTML(d) + ' <small>• ' + D.cnt[d] + ' peserta</small></span>'; }).join("") : '<span style="color:var(--muted)">Belum ada peserta pada bulan ini.</span>';
+}
+function deptSel(id, val){
+ return '<select class="wl-dsel" onchange="wlSetDept(\'' + escapeHTML(id) + '\',this.value)"><option value="">— Pilih —</option>' +
+  WL_DEPTS.map(function(d){ return '<option value="' + escapeHTML(d) + '"' + (d === val ? " selected" : "") + '>' + escapeHTML(d) + '</option>'; }).join("") + '</select>';
+}
+function wlSetDept(id, val){
+ var regs = getWellnessRegs(), g = regs.find(function(x){ return x.id === id; }); if(!g) return;
+ g.dept = val; if(!setWellnessRegs(regs)) return;
+ showToast(val ? "Departemen " + g.name + " diperbarui: " + val + "." : "Departemen " + g.name + " dikosongkan.");
+ if(typeof renderWellnessDashboard === "function") renderWellnessDashboard(); else renderWlDept();
+}
+function wlLpDept(){
+ var el = document.getElementById("lpDeptMissing"); if(!el) return;
+ var st = (typeof wlRegStatus === "function") ? wlRegStatus() : {month: wlMonthKey(new Date())}, P = wlDeptData(st.month);
+ document.getElementById("lpDeptSum").textContent = P.miss.length ? P.miss.length + " dari " + P.check.length + " departemen belum memiliki peserta • " + wlMonthLabel(P.m) : "Semua departemen sudah mendaftar ✓";
+ document.getElementById("lpDeptMissH").textContent = "⛔ Belum mendaftar (" + P.miss.length + ")";
+ document.getElementById("lpDeptDoneH").textContent = "✅ Sudah mendaftar (" + P.done.length + ")";
+ el.innerHTML = P.miss.length ? P.miss.map(function(d){ return '<span>' + escapeHTML(d) + '</span>'; }).join("") : '<span class="none">Tidak ada, semua departemen sudah mendaftar</span>';
+ document.getElementById("lpDeptDone").innerHTML = P.done.length ? P.done.map(function(d){ return '<span>' + escapeHTML(d) + ' <em>' + P.cnt[d] + '</em></span>'; }).join("") : '<span class="none">Belum ada departemen yang mendaftar</span>';
+}
+setInterval(function(){ try{ wlLpDept(); }catch(e){} }, 3000);
+function renderWlDept(){
+ var mEl = $("wlDeptMonth");
+ if(mEl){
+  if(!mEl.value || !wlDeptTouched) mEl.value = ($("wlMonth") && $("wlMonth").value) || mEl.value || wlMonthKey(new Date());
+  var D = wlDeptData(mEl.value); wlDeptFill(D, ["wlDeptSum", "wlDeptMissing", "wlDeptDone"]);
+  $("wlDeptNote").innerHTML = "Pilihan “Lainnya” tidak dihitung sebagai departemen yang harus mendaftar. Peserta PT TBP dan PT GPS digabung.";
+  var box = $("wlDeptFixBox"); box.style.display = D.none.length ? "" : "none"; $("wlDeptFixN").textContent = D.none.length;
+  $("wlDeptFix").innerHTML = D.none.slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); }).map(function(g){
+   return '<tr><td>' + escapeHTML(g.nik) + '</td><td>' + escapeHTML(g.name) + '</td><td>' + escapeHTML(g.company || "-") + '</td><td>' + deptSel(g.id, "") + '</td></tr>'; }).join("");
+ }
+ wlLpDept();
+}
+function wlDeptCopy(scope){
+ var m = scope === "pub" ? ((typeof wlRegStatus === "function") ? wlRegStatus().month : wlMonthKey(new Date())) : $("wlDeptMonth").value, D = wlDeptData(m);
+ var t = "Departemen belum mendaftar Wellness Program — " + wlMonthLabel(D.m) + " (PT TBP & PT GPS)\n" +
+  (D.miss.length ? D.miss.map(function(d, i){ return (i + 1) + ". " + d; }).join("\n") : "Semua departemen sudah mendaftar.");
+ var ok = function(){ showToast("Daftar departemen belum mendaftar disalin."); };
+ var fb = function(){ var ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); ok(); }catch(e){ showToast("Gagal menyalin. Salin manual dari kartu.", true); } ta.remove(); };
+ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+}
+(function(){
+ var rw = window.renderWellnessDashboard;
+ if(typeof rw === "function") window.renderWellnessDashboard = function(){ var r = rw.apply(this, arguments); try{ renderWlDept(); }catch(e){} return r; };
+ var rr = window.registerWellness;
+ if(typeof rr === "function") window.registerWellness = function(){ var r = rr.apply(this, arguments); try{ renderWlDept(); }catch(e){} return r; };
+ try{ renderWlDept(); }catch(e){}
+})();
+</script>
+<script>
+/* ===== Poster: Departemen belum mendaftar (PNG 1080x1350, untuk dibagikan ke karyawan) ===== */
+(function(){
+var W=1080,H=1350,logoP=null;
+function loadLogo(){ if(!logoP) logoP=new Promise(function(res){ try{ var i=new Image(); i.onload=function(){res(i)}; i.onerror=function(){res(null)}; i.src=TBP_FORM_LOGO_DATA_URL; }catch(e){res(null)} }); return logoP; }
+var bgP=null;
+function loadBg(){ if(!bgP) bgP=new Promise(function(res){ try{ var el=document.querySelector(".wl-photo-img"),m=el&&/url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(el).backgroundImage); if(!m){res(null);return;} var i=new Image(); i.onload=function(){res(i)}; i.onerror=function(){res(null)}; i.src=m[1]; }catch(e){res(null)} }); return bgP; }
+var logoClean=null;
+function cleanLogo(img){ if(!img) return null; if(logoClean) return logoClean;
+ var k=document.createElement("canvas"); k.width=img.naturalWidth; k.height=img.naturalHeight; var x=k.getContext("2d"); x.drawImage(img,0,0);
+ try{ var d=x.getImageData(0,0,k.width,k.height),a=d.data; for(var i=0;i<a.length;i+=4){ var m=Math.min(a[i],a[i+1],a[i+2]); if(m>=242) a[i+3]=0; else if(m>195) a[i+3]=Math.round(255*(242-m)/47); } x.putImageData(d,0,0); }catch(e){ return img; }
+ return (logoClean=k); }
+function mosaic(c,x0,y0,cols,rows,cell,dirX,dirY,seed,lim){
+ var pal=["#C9A646","#00A7E1","#52C47A","#00ADA8","#fbfcfa"],n=seed;
+ for(var i=0;i<cols;i++)for(var j=0;j<rows;j++){ n=(n*1103515245+12345)&0x7fffffff; var r=n/0x7fffffff, dens=1-(i/cols*.55+j/rows*.55); if(r>dens+.05||(lim&&i>=lim)) continue;
+  c.globalAlpha=Math.max(.6,Math.min(.95,dens+.3)); c.fillStyle=pal[n%5]; c.fillRect(x0+dirX*i*cell,y0+dirY*j*cell,cell-4,cell-4); }
+ c.globalAlpha=1; }
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function fam(){ try{ return getComputedStyle(document.body).fontFamily || "Arial,sans-serif"; }catch(e){ return "Arial,sans-serif"; } }
+function fit(c,txt,weight,max,fs){ do{ c.font=weight+" "+fs+"px "+fam(); fs-=2; }while(c.measureText(txt).width>max && fs>20); return fs; }
+function wrap(c,txt,max){ var w=txt.split(" "),ln="",out=[]; w.forEach(function(x){ var t=ln?ln+" "+x:x; if(c.measureText(t).width>max&&ln){out.push(ln);ln=x}else ln=t; }); if(ln)out.push(ln); return out; }
+function layout(c,items,fs,maxW){
+ c.font="700 "+fs+"px "+fam(); var padX=fs*.65,h=fs*1.9,gap=fs*.4,rows=[],row=[],rw=0;
+ items.forEach(function(t){ var w=c.measureText(t).width+padX*2; if(row.length&&rw+gap+w>maxW){rows.push({it:row,w:rw});row=[];rw=0} row.push({t:t,w:w}); rw+=(row.length>1?gap:0)+w; });
+ if(row.length)rows.push({it:row,w:rw});
+ return {rows:rows,h:rows.length*h+(rows.length-1)*gap,rh:h,gap:gap,fs:fs};
+}
+async function draw(cv,D){
+ var c=cv.getContext("2d"); cv.width=W; cv.height=H;
+ try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+ var logo=await loadLogo(), F=fam();
+ /* latar: foto trek jalan cepat yang sama dengan tampilan HTML */
+ var bg=await loadBg();
+ if(bg){ var sc=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),bw=bg.naturalWidth*sc,bh=bg.naturalHeight*sc; c.drawImage(bg,(W-bw)/2,(H-bh)/2,bw,bh); c.fillStyle="rgba(2,12,60,.24)"; c.fillRect(0,0,W,H); }
+ else { var g=c.createLinearGradient(0,0,W*.35,H); g.addColorStop(0,"#0a3a9c"); g.addColorStop(1,"#0a62d8"); c.fillStyle=g; c.fillRect(0,0,W,H); }
+ c.save(); c.strokeStyle="#4fd2ff"; c.lineWidth=4; c.shadowColor="#00c3ff"; c.shadowBlur=18; rr(c,22,22,W-44,H-44,34); c.stroke(); c.restore();
+ /* kotak-kotak berwarna (seperti tampilan situs) */
+ c.save(); rr(c,22,22,W-44,H-44,34); c.clip();
+ mosaic(c,W-22-44,22,6,7,44,-1,1,7); mosaic(c,22,H-22-44,6,7,44,1,-1,7,3); c.restore();
+ /* logo TBP kiri atas (latar putih dihilangkan) */
+ var cl=cleanLogo(logo), lh=112, lw=300;
+ if(cl){ lw=Math.min(320,lh*cl.width/cl.height); lh=lw*cl.height/cl.width; c.save(); c.shadowColor="rgba(255,255,255,.95)"; c.shadowBlur=16; c.drawImage(cl,44,38,lw,lh); c.drawImage(cl,44,38,lw,lh); c.restore(); }
+ else { c.fillStyle="#fff"; c.textBaseline="middle"; c.font="800 48px "+F; c.fillText("PT TBP",44,100); c.textBaseline="alphabetic"; }
+ c.textBaseline="alphabetic";
+ /* judul */
+ c.textAlign="center"; c.fillStyle="#8fe9ff"; c.font="800 38px "+F; try{c.letterSpacing="8px"}catch(e){} c.fillText("WELLNESS PROGRAM",W/2,262); try{c.letterSpacing="0px"}catch(e){}
+ c.save(); c.fillStyle="#fff"; c.shadowColor="#00c3ff"; c.shadowBlur=26;
+ var fs=fit(c,"DEPARTEMEN BELUM","900",W-120,112); c.font="900 "+fs+"px "+F; c.fillText("DEPARTEMEN BELUM",W/2,262+fs+14);
+ c.fillText("MENDAFTAR",W/2,262+fs*2+22); c.restore();
+ /* pil status */
+ var tot=D.check.length, miss=D.miss.length, py=262+fs*2+62, st0=wlRegStatus(), open=st0.open&&st0.month===D.m;
+ var lbl=wlMonthLabel(D.m)+"  •  "+(miss?miss+" dari "+tot+" departemen belum mendaftar":"semua departemen sudah mendaftar");
+ var pf=fit(c,lbl,"700",W-170,32); c.font="700 "+pf+"px "+F; var pw=c.measureText(lbl).width+70;
+ c.save(); c.fillStyle="rgba(3,16,58,.55)"; c.strokeStyle="#4fd2ff"; c.lineWidth=2.5; c.shadowColor="#00c3ff"; c.shadowBlur=14; rr(c,(W-pw)/2,py,pw,66,33); c.fill(); c.stroke(); c.restore();
+ c.fillStyle="#fff"; c.textBaseline="middle"; c.fillText(lbl,W/2,py+34); c.textBaseline="alphabetic";
+ c.save(); c.font="700 26px "+F; c.fillStyle="#fff"; c.textAlign="center"; c.shadowColor="rgba(0,8,40,.95)"; c.shadowBlur=8; c.fillText("Total peserta sementara: "+D.regs.length+" orang  •  Update "+new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}),W/2,py+108); c.restore();
+ /* area departemen */
+ var top=py+128, bottom=1066, availH=bottom-top, maxW=W-140;
+ if(miss){
+  var L=null; for(var f=44;f>=20;f-=2){ L=layout(c,D.miss,f,maxW); if(L.h<=availH) break; }
+  var y=top+Math.max(0,(availH-L.h)/2);
+  L.rows.forEach(function(r){ var x=(W-r.w)/2; r.it.forEach(function(ch){
+   c.save(); c.fillStyle="rgba(3,16,58,.45)"; c.strokeStyle="rgba(255,138,138,.95)"; c.lineWidth=3; c.shadowColor="rgba(255,90,90,.55)"; c.shadowBlur=12; rr(c,x,y,ch.w,L.rh,L.rh/2); c.fill(); c.stroke(); c.restore();
+   c.fillStyle="#fff"; c.font="700 "+L.fs+"px "+F; c.textAlign="center"; c.textBaseline="middle"; c.fillText(ch.t,x+ch.w/2,y+L.rh/2+1); c.textBaseline="alphabetic";
+   x+=ch.w+L.gap; }); y+=L.rh+L.gap; });
+ } else {
+  c.fillStyle="#fff"; c.textAlign="center"; c.font="900 64px "+F; c.fillText("🎉 Terima kasih!",W/2,top+170); c.font="700 38px "+F; c.fillText("Semua departemen sudah memiliki peserta.",W/2,top+240);
+ }
+ /* ajakan */
+ c.save(); c.fillStyle="rgba(3,16,58,.6)"; c.strokeStyle="#4fd2ff"; c.lineWidth=3; c.shadowColor="#00c3ff"; c.shadowBlur=16; rr(c,176,1086,W-236,186,28); c.fill(); c.stroke(); c.restore();
+ c.fillStyle="#fff"; c.textAlign="center"; c.font="900 44px "+F; c.fillText(!open?"Pendaftaran sudah ditutup":(miss?"Ayo daftar sekarang!":"Ayo tetap semangat berjalan!"),598,1140);
+ c.font="600 26px "+F; c.fillStyle="#d9f1ff";
+ var info=!open?"Pendaftaran dibuka kembali tanggal 1–"+WELLNESS_REG_CLOSE_DAY+" bulan depan. Tetap semangat berjalan dan kirim laporan aktivitas lewat menu Wellness Program.":miss?"Pendaftaran dibuka tanggal 1–"+WELLNESS_REG_CLOSE_DAY+" setiap bulan. Tanggal "+(WELLNESS_REG_CLOSE_DAY+1)+" pertandingan sudah berjalan. Daftar lewat menu Wellness Program, lalu pilih Pendaftaran Peserta.":"Kirim laporan aktivitas jalan cepat lewat menu Wellness Program, lalu pilih Laporan Aktivitas.";
+ wrap(c,info,W-290).slice(0,3).forEach(function(t,i){ c.fillText(t,598,1186+i*36); });
+
+}
+window.wlPosterDraw=draw;
+function curData(){ var m=document.getElementById("wlDeptMonth"); return wlDeptData((m&&m.value)||wlMonthKey(new Date())); }
+window.wlPosterPreview=function(){ var cv=document.getElementById("wlPosterPrev"); if(cv) draw(cv,curData()); };
+window.wlPosterDownload=async function(src){
+ var D=(src==='pub'&&typeof wlRegStatus==='function')?wlDeptData(wlRegStatus().month):curData(), cv=document.createElement("canvas"); await draw(cv,D);
+ cv.toBlob(function(b){ if(!b){ showToast("Gagal membuat poster.",true); return; } var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="poster_departemen_belum_mendaftar_"+D.m+".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href)},2000); showToast("Poster diunduh."); },"image/png");
+};
+var _r=window.renderWlDept; var t=null;
+renderWlDept=function(){ var r=_r.apply(this,arguments); clearTimeout(t); t=setTimeout(function(){ try{ wlPosterPreview(); }catch(e){} },150); return r; };
+try{ wlPosterPreview(); }catch(e){}
+})();
+</script>
+<script>
+/* ===== Update harian: redaksi WhatsApp + poster ===== */
+var WL_SHARE_URL="https://coreoh.safecoreoh.workers.dev/";
+var WL_WA_NUMBERS=["082260894730","082239552049","082211710750"];
+var wlUpdDirty=false;
+function wlUpdData(){ var m=document.getElementById("wlDeptMonth"); return wlDeptData((m&&m.value)||wlMonthKey(new Date())); }
+function wlUpdBuild(D){
+ var st=wlRegStatus(), open=st.open&&st.month===D.m, L=[];
+ var tgl=new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+ L.push("UPDATE PENDAFTARAN PESERTA WELLNESS PROGRAM","","📅 Update: "+tgl,"","Pendaftaran Peserta Wellness Program Periode "+wlMonthLabel(D.m)+" per Departemen.","","👥 Total sementara: "+D.regs.length+" Orang","");
+ var done=D.done.slice().sort(function(a,b){ return (D.cnt[b]-D.cnt[a])||a.localeCompare(b); });
+ done.forEach(function(d){ L.push("* "+d+" : "+D.cnt[d]); });
+ if(D.none.length) L.push("* Departemen belum diisi : "+D.none.length);
+ if(!done.length&&!D.none.length) L.push("* Belum ada peserta terdaftar");
+ L.push("");
+ if(D.miss.length){ L.push("📌 Departemen yang belum mendaftar:",""); D.miss.forEach(function(d){ L.push(d); }); }
+ else L.push("✅ Semua departemen sudah memiliki peserta. Terima kasih!");
+ L.push("");
+ if(open){
+  L.push("💪 Yuk, jangan sampai ketinggalan!","Mari ikut berpartisipasi dalam Wellness Program dan mulai biasakan hidup lebih aktif, sehat, dan bugar. Ajak rekan satu departemen untuk ikut serta dan raih kesempatan menjadi bagian dari peserta terbaik bulan ini! 🏃‍♂️🏃‍♀️","","📝 Daftar sekarang melalui link berikut:",WL_SHARE_URL);
+ } else {
+  L.push("🔒 Pendaftaran periode ini sudah ditutup (pendaftaran dibuka tanggal 1–"+WELLNESS_REG_CLOSE_DAY+" setiap bulan). Tetap semangat berjalan dan kirim laporan aktivitas lewat link berikut:",WL_SHARE_URL);
+ }
+ L.push("","🔥 Aktif Hari Ini, Sehat Selamanya!","","Terima kasih","Salam Sehat","Occupational health & Industrial Hygiene");
+ return L.join("\n");
+}
+function wlUpdRender(force){ var t=document.getElementById("wlUpdText"); if(!t) return; if(wlUpdDirty&&!force) return; t.value=wlUpdBuild(wlUpdData()); }
+function wlUpdWaInit(){ var box=document.getElementById("wlUpdWA"); if(!box||box.children.length) return;
+ WL_WA_NUMBERS.forEach(function(n){ var b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent="💬 "+n; b.onclick=function(){ var t=document.getElementById("wlUpdText").value; window.open("https://wa.me/62"+n.replace(/^0/,"")+"?text="+encodeURIComponent(t),"_blank","noopener"); }; box.appendChild(b); }); }
+function wlUpdCopy(src){ var t=(src==="pub")?wlUpdBuild(wlDeptData(wlRegStatus().month)):document.getElementById("wlUpdText").value, ok=function(){ showToast("Narasi update disalin."); };
+ var fb=function(){ var ta=document.createElement("textarea"); ta.value=t; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); ok(); }catch(e){ showToast("Gagal menyalin narasi.",true); } ta.remove(); };
+ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,fb); else fb(); }
+async function wlUpdShare(src){
+ var pub=(src==="pub"), D=pub?wlDeptData(wlRegStatus().month):wlUpdData(), text=pub?wlUpdBuild(D):document.getElementById("wlUpdText").value, cv=document.createElement("canvas"); await wlPosterDraw(cv,D);
+ cv.toBlob(async function(b){ if(!b){ showToast("Gagal membuat poster.",true); return; }
+  var f=new File([b],"poster_departemen_belum_mendaftar_"+D.m+".png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],text:text}); }catch(e){ if(e&&e.name!=="AbortError") showToast("Gagal membagikan.",true); } }
+  else { showToast("Perangkat ini belum mendukung berbagi poster. Poster diunduh, lalu tempel narasi secara manual."); window.wlPosterDownload(pub?"pub":undefined); }
+ },"image/png"); }
+(function(){
+ var _r=renderWlDept, t=null;
+ renderWlDept=function(){ var r=_r.apply(this,arguments); clearTimeout(t); t=setTimeout(function(){ try{ wlUpdRender(false); }catch(e){} },200); return r; };
+ try{ wlUpdWaInit(); wlUpdRender(false); }catch(e){}
+})();
+</script>
 </body>
 </html>
