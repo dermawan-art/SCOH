@@ -755,6 +755,7 @@ html[data-theme="dark"] .brand-name span{color:var(--muted)!important}
     <div class="field"><label for="wlRegCompany">Perusahaan *</label><select id="wlRegCompany"></select></div>
     <div class="field"><label for="wlRegNik">No Induk Karyawan *</label><input id="wlRegNik" type="text" autocomplete="off" placeholder="Contoh: 12345"></div>
     <div class="field"><label for="wlRegName">Nama Karyawan *</label><input id="wlRegName" type="text" placeholder="Nama lengkap"></div>
+    <div class="field"><label for="wlRegDept">Departemen</label><input id="wlRegDept" type="text" placeholder="Contoh: Produksi"></div>
     <div class="field"><label for="wlRegPhone">No HP *</label><input id="wlRegPhone" type="tel" placeholder="08xxxxxxxxxx"></div>
     <div class="field"><label for="wlRegGender">Jenis Kelamin *</label><select id="wlRegGender"><option value="">— Pilih —</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
     <div class="field"><label for="wlRegDob">Tanggal Lahir * <span style="font-weight:400;color:var(--muted)">(untuk kategori usia)</span></label><input id="wlRegDob" type="date"></div>
@@ -771,7 +772,7 @@ html[data-theme="dark"] .brand-name span{color:var(--muted)!important}
     <div class="field"><label for="wlName">Nama Karyawan *</label><input id="wlName" type="text" placeholder="Nama lengkap"></div>
     <div class="field"><label for="wlPhone">No HP *</label><input id="wlPhone" type="tel" placeholder="08xxxxxxxxxx"></div>
     <div class="field"><label for="wlDate">Tanggal Aktivitas *</label><input id="wlDate" type="date" onchange="wlPrefill()"></div>
-    <div class="field"></div>
+    <div class="field"><label for="wlDept">Departemen</label><input id="wlDept" type="text" readonly placeholder="Terisi otomatis dari data pendaftaran"></div>
     <div class="field"><label for="wlDur">Durasi Jalan Cepat (menit) *</label><input id="wlDur" type="text" inputmode="decimal" placeholder="Contoh: 45"></div>
     <div class="field"><label for="wlDist">Jarak Tempuh Jalan Cepat (km) *</label><input id="wlDist" type="text" inputmode="decimal" placeholder="Contoh: 5,2"></div>
     <div class="field"><label for="wlStrava">Dokumentasi Screenshot Strava *</label><input id="wlStrava" type="file" accept="image/*" onchange="wlPickImage('strava',this)"><img id="wlStravaPrev" class="wl-prev" alt="Pratinjau screenshot Strava" style="display:none"></div>
@@ -1274,7 +1275,7 @@ html[data-theme="dark"] .brand-name span{color:var(--muted)!important}
      <h4 class="wl-h">🗓 Riwayat Pemenang Bulanan (bulan yang sudah selesai)</h4>
      <div class="table-wrap"><table style="min-width:720px"><thead><tr><th>Bulan</th><th>Pria 40+</th><th>Pria &lt;40</th><th>Wanita (semua umur)</th><th>Peringkat Teratas</th></tr></thead><tbody id="wlHistory"></tbody></table></div>
      <h4 class="wl-h">👥 Peserta Terdaftar</h4>
-     <div class="table-wrap"><table style="min-width:640px"><thead><tr><th>No Induk</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Kategori</th><th>No HP</th><th>Tgl daftar</th><th>Aksi</th></tr></thead><tbody id="wlRegList"></tbody></table></div>
+     <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>No Induk</th><th>Nama</th><th>Departemen</th><th>L/P</th><th>Usia</th><th>Kategori</th><th>No HP</th><th>Tgl daftar</th><th>Aksi</th></tr></thead><tbody id="wlRegList"></tbody></table></div>
      <h4 class="wl-h">🗂 Record Laporan</h4>
      <div class="table-wrap"><table style="min-width:720px"><thead><tr><th>Tanggal</th><th>No Induk</th><th>Nama</th><th>Jarak</th><th>Durasi</th><th>Strava</th><th>Selfie</th><th></th></tr></thead><tbody id="wlRecords"></tbody></table></div>
     </div>
@@ -3833,7 +3834,7 @@ function registerWellness(){
  if(!st.open && !wlAdmin()){ alert("Pendaftaran bulan ini sudah ditutup (batas tanggal " + WELLNESS_REG_CLOSE_DAY + "). Dibuka kembali " + st.nextOpen + "."); wlRefreshReg(); return; }
  const need = (id, msg) => { alert(msg); $(id).focus(); };
  const company = $("wlRegCompany").value, nik = $("wlRegNik").value.trim(), name = $("wlRegName").value.trim(), phone = $("wlRegPhone").value.trim();
- const gender = $("wlRegGender").value, dob = $("wlRegDob").value;
+ const gender = $("wlRegGender").value, dob = $("wlRegDob").value, dept = $("wlRegDept").value.trim();
  if(!nik) return need("wlRegNik", "Mohon isi No Induk Karyawan.");
  if(!name) return need("wlRegName", "Mohon isi Nama Karyawan.");
  if(!phone) return need("wlRegPhone", "Mohon isi No HP.");
@@ -3841,9 +3842,9 @@ function registerWellness(){
  const age = wlAge(dob); if(age == null || age < 16 || age > 80) return need("wlRegDob", "Mohon isi Tanggal Lahir yang valid (usia 16–80 tahun).");
  const regs = getWellnessRegs();
  if(regs.some(g => g.month === st.month && g.company === company && g.nikKey === wlNorm(nik))){ alert("No Induk " + nik + " sudah terdaftar sebagai peserta " + wlMonthLabel(st.month) + "."); return; }
- regs.unshift({id:"REG-" + Date.now(), createdAt:new Date().toISOString(), month:st.month, company, nik, nikKey:wlNorm(nik), name, phone, gender, dob});
+ regs.unshift({id:"REG-" + Date.now(), createdAt:new Date().toISOString(), month:st.month, company, nik, nikKey:wlNorm(nik), name, dept, phone, gender, dob});
  if(!setWellnessRegs(regs))return;
- ["wlRegNik", "wlRegName", "wlRegPhone", "wlRegGender", "wlRegDob"].forEach(id => $(id).value = "");
+ ["wlRegNik", "wlRegName", "wlRegDept", "wlRegPhone", "wlRegGender", "wlRegDob"].forEach(id => $(id).value = "");
  $("wlCompany").value = company; $("wlNik").value = nik; $("wlName").value = name; $("wlPhone").value = phone; wlPrefill();
  wlRefreshReg(); showToast("Pendaftaran berhasil. " + name + " terdaftar sebagai peserta " + wlMonthLabel(st.month) + ".");
  if(wlAdmin())renderWellnessDashboard();
@@ -3876,12 +3877,14 @@ function wlFindReg(company, nik, month){ const k = wlNorm(nik); return getWellne
 function wlPrefill(){
  const hint = $("wlNikHint"), nik = $("wlNik").value.trim(); if(!hint)return;
  const month = ($("wlDate").value || wlToday()).slice(0, 7);
- if(!nik){ hint.textContent = ""; return; }
+ if(!nik){ hint.textContent = ""; if($("wlDept")) $("wlDept").value = ""; return; }
  const g = wlFindReg($("wlCompany").value, nik, month);
  if(g){
   if(!$("wlName").value) $("wlName").value = g.name || ""; if(!$("wlPhone").value) $("wlPhone").value = g.phone || "";
+  if($("wlDept")) $("wlDept").value = g.dept || "";
   hint.style.color = "var(--green)"; hint.textContent = "✓ Terdaftar sebagai peserta " + wlMonthLabel(month) + " (" + g.name + ")";
  }else{
+  if($("wlDept")) $("wlDept").value = "";
   hint.style.color = "var(--red)"; hint.textContent = "✗ Belum terdaftar sebagai peserta " + wlMonthLabel(month) + ". Daftar dulu di bagian 1 (dibuka tanggal 1–" + WELLNESS_REG_CLOSE_DAY + ").";
  }
 }
@@ -3890,7 +3893,7 @@ function wlResetForm(all){
  ["wlDur", "wlDist", "wlStrava", "wlSelfie"].forEach(id => $(id).value = "");
  wlImgs.strava = wlImgs.selfie = ""; ["wlStravaPrev", "wlSelfiePrev"].forEach(id => { $(id).src = ""; $(id).style.display = "none"; });
  $("wlDate").value = wlToday();
- if(all) ["wlNik", "wlName", "wlPhone"].forEach(id => $(id).value = "");
+ if(all) ["wlNik", "wlName", "wlPhone", "wlDept"].forEach(id => $(id).value = "");
  wlPrefill();
 }
 
@@ -3909,7 +3912,7 @@ async function saveWellness(){
  if(!(dist > 0 && dist <= 100)) return need("wlDist", "Jarak harus berupa angka km yang valid (0,1–100).");
  if(!wlImgs.strava) return need("wlStrava", "Mohon unggah Dokumentasi Screenshot Strava.");
  if(!wlImgs.selfie) return need("wlSelfie", "Mohon unggah Foto Selfie.");
- const rec = {id:"WEL-" + Date.now(), createdAt:new Date().toISOString(), company, nik, nikKey:wlNorm(nik), name, phone, gender:reg.gender, dob:reg.dob, date,
+ const rec = {id:"WEL-" + Date.now(), createdAt:new Date().toISOString(), company, nik, nikKey:wlNorm(nik), name, dept:reg.dept || "", phone, gender:reg.gender, dob:reg.dob, date,
   durationMin:Math.round(dur * 10) / 10, distanceKm:Math.round(dist * 100) / 100, strava:wlImgs.strava, selfie:wlImgs.selfie};
  const arr = getWellnessRecords(); arr.unshift(rec);
  if(!setWellnessRecords(arr))return;
@@ -3980,8 +3983,8 @@ function renderWellnessDashboard(){
  }).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada bulan yang selesai. Pemenang akan muncul di sini setelah akhir bulan.</td></tr>';
  $("wlRegList").innerHTML = A.regs.length ? A.regs.slice().sort((a, b) => a.name.localeCompare(b.name)).map(g => {
   const age = wlAge(g.dob, A.ref), cat = wlCategory(g.gender, age);
-  return '<tr><td>' + escapeHTML(g.nik) + '</td><td>' + escapeHTML(g.name) + '</td><td>' + (g.gender === "L" ? "L" : "P") + '</td><td>' + (age == null ? "-" : age) + '</td><td>' + (cat ? escapeHTML(cat.label) : "-") + '</td><td>' + escapeHTML(g.phone || "-") + '</td><td>' + escapeHTML(String(g.createdAt || "").slice(0, 10)) + '</td><td style="white-space:nowrap"><button type="button" class="btn sm outline md-hide" onclick="wlEditReg(\'' + g.id + '\')">Edit</button> <button type="button" class="btn sm danger" onclick="wlDeleteReg(\'' + g.id + '\')">Hapus</button></td></tr>';
- }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Belum ada peserta terdaftar pada bulan ini.</td></tr>';
+  return '<tr><td>' + escapeHTML(g.nik) + '</td><td>' + escapeHTML(g.name) + '</td><td>' + escapeHTML(g.dept || "-") + '</td><td>' + (g.gender === "L" ? "L" : "P") + '</td><td>' + (age == null ? "-" : age) + '</td><td>' + (cat ? escapeHTML(cat.label) : "-") + '</td><td>' + escapeHTML(g.phone || "-") + '</td><td>' + escapeHTML(String(g.createdAt || "").slice(0, 10)) + '</td><td style="white-space:nowrap"><button type="button" class="btn sm outline md-hide" onclick="wlEditReg(\'' + g.id + '\')">Edit</button> <button type="button" class="btn sm danger" onclick="wlDeleteReg(\'' + g.id + '\')">Hapus</button></td></tr>';
+ }).join("") : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Belum ada peserta terdaftar pada bulan ini.</td></tr>';
  $("wlRecords").innerHTML = A.recs.slice().sort((a, b) => (b.date + b.createdAt) < (a.date + a.createdAt) ? -1 : 1).slice(0, 100).map(r =>
   '<tr><td>' + escapeHTML(r.date) + '</td><td>' + escapeHTML(r.nik) + '</td><td>' + escapeHTML(r.name) + '</td><td>' + wlKm(Number(r.distanceKm) || 0) + '</td><td>' + wlMin(Number(r.durationMin) || 0) + '</td><td>' +
   (r.strava ? '<img class="wl-thumb" src="' + r.strava + '" alt="Strava" onclick="wlView(\'' + r.id + '\',\'strava\')">' : "-") + '</td><td>' +
@@ -5245,6 +5248,7 @@ function generateOfficialRefillFormHTML(rec){
    <div class="field"><label for="weCompany">Perusahaan</label><select id="weCompany"><option>PT TBP</option><option>PT GPS</option></select></div>
    <div class="field"><label for="weNik">No Induk Karyawan</label><input id="weNik" required></div>
    <div class="field"><label for="weName">Nama Karyawan</label><input id="weName" required></div>
+   <div class="field"><label for="weDept">Departemen</label><input id="weDept" placeholder="Contoh: Produksi"></div>
    <div class="field"><label for="wePhone">No HP</label><input id="wePhone" type="tel" required></div>
    <div class="field"><label for="weGender">Jenis Kelamin</label><select id="weGender" required><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
    <div class="field"><label for="weDob">Tanggal Lahir</label><input id="weDob" type="date" required></div>
@@ -5264,7 +5268,7 @@ function generateOfficialRefillFormHTML(rec){
   var g=getWellnessRegs().find(function(x){return x.id===id});if(!g)return;cur=id;
   var co=$("weCompany");
   if(g.company&&![].some.call(co.options,function(o){return o.value===g.company}))co.add(new Option(g.company,g.company));
-  co.value=g.company;$("weNik").value=g.nik||"";$("weName").value=g.name||"";$("wePhone").value=g.phone||"";
+  co.value=g.company;$("weNik").value=g.nik||"";$("weName").value=g.name||"";$("weDept").value=g.dept||"";$("wePhone").value=g.phone||"";
   $("weGender").value=g.gender||"L";$("weDob").value=g.dob||"";
   $("wlEditModal").classList.remove("hidden");
  };
@@ -5273,7 +5277,7 @@ function generateOfficialRefillFormHTML(rec){
   e.preventDefault();
   var regs=getWellnessRegs(),g=regs.find(function(x){return x.id===cur});
   if(!g){showToast("Data peserta tidak ditemukan.",true);return wlCloseEdit()}
-  var v={company:$("weCompany").value,nik:$("weNik").value.trim(),name:$("weName").value.trim(),phone:$("wePhone").value.trim(),gender:$("weGender").value,dob:$("weDob").value};
+  var v={company:$("weCompany").value,nik:$("weNik").value.trim(),name:$("weName").value.trim(),dept:$("weDept").value.trim(),phone:$("wePhone").value.trim(),gender:$("weGender").value,dob:$("weDob").value};
   v.nikKey=wlNorm(v.nik);
   if(!v.nik||!v.name||!v.phone){alert("No Induk, Nama, dan No HP wajib diisi.");return}
   var age=wlAge(v.dob);if(age==null||age<16||age>80){alert("Tanggal lahir tidak valid (usia 16-80 tahun).");return}
