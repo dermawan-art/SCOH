@@ -1,0 +1,11 @@
+worker.js
+wrangler.jsonc
+.assetsignore
+assetsignore.txt
+node_modules
+.git
+.github
+.dev.vars
+package.json
+package-lock.json
+README.md
