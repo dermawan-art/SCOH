@@ -59,6 +59,27 @@ Gunakan `EMPLOYEE_KEY` yang panjang dan acak (minimal 16 karakter). Jangan menul
 
 Jika deploy gagal karena `ratelimits`, perbarui wrangler atau hapus blok `ratelimits` (kode tetap berjalan tanpa pembatas laju).
 
+## Cadangan otomatis
+
+- Setiap hari pukul **03.00 WIB** (Cron Trigger `0 20 * * *` UTC), worker menyalin seluruh data ke KV `DB_MONITORING` dengan awalan `bak:`. Cadangan disimpan **14 hari**, lalu terhapus otomatis (ubah `HARI_SIMPAN` di `worker.js`).
+- Kelola di `https://coreoh.safecoreoh.workers.dev/dashboard/cadangan` (login admin):
+  - **Buat cadangan sekarang** (manual).
+  - **Unduh**: simpan salinan cadangan sebagai file JSON di perangkatmu.
+  - **Pulihkan**: kembalikan data ke tanggal tertentu. Sebelum menimpa, sistem membuat cadangan pengaman (`...-praHHMM`) sehingga pemulihan bisa dibatalkan.
+- Cadangan memulihkan kunci data yang ada di cadangan itu; kunci lain yang ada sekarang dibiarkan.
+- Cadangan tidak berisi foto Wellness (lihat bagian Foto Wellness).
+- Cadangan ada di akun Cloudflare yang sama. Untuk perlindungan terhadap penghapusan akun atau worker, unduh cadangan secara berkala dan simpan di tempat lain.
+- Cron Trigger dan KV tersedia di paket gratis. Jika data banyak berisi foto, pantau pemakaian KV (batas gratis 1 GB) dan perkecil `HARI_SIMPAN` bila perlu.
+
+## Foto Wellness (unduh dan hapus)
+
+Foto Strava dan selfie disimpan di dalam data peserta, sehingga paling cepat membesarkan penyimpanan. Kelola di `https://coreoh.safecoreoh.workers.dev/dashboard/foto` (login admin):
+
+- **Unduh ZIP per bulan:** berisi semua foto bulan itu dan `daftar.csv` (perusahaan, NIK, nama, tanggal, jarak, durasi, nama file foto). Foto diambil bertahap sehingga aman di HP.
+- **Hapus foto lama:** menghapus **hanya foto** yang lebih lama dari N hari (minimal 7). Data peserta, jarak, dan durasi tetap ada, dan record ditandai `fotoDihapus`. Tidak bisa dibatalkan, jadi unduh dulu.
+- **Hapus otomatis:** centang dan simpan; setiap hari 03.00 WIB foto yang lebih lama dari N hari dihapus. Bawaannya nonaktif sampai diaktifkan admin. Saran: 60 hari.
+- **Cadangan tidak menyertakan foto**, supaya cadangan kecil. Saat memulihkan cadangan, foto yang masih ada di data sekarang tidak ikut terhapus.
+
 ## Aturan Wellness Program
 
 - **Pendaftaran:** tanggal 1–5 setiap bulan, tutup otomatis setelah tanggal 5. Tanggal 6 pertandingan berjalan. Admin tidak terkena batas ini.
@@ -81,6 +102,7 @@ Jika deploy gagal karena `ratelimits`, perbarui wrangler atau hapus blok `rateli
 | Konsol menampilkan 429 | Terkena pembatas laju; klien mencoba lagi otomatis setelah 15 detik |
 | `/worker.js` atau `/wrangler.jsonc` bisa dibuka | `.assetsignore` belum terpasang dengan nama yang benar |
 | Data lama tidak muncul setelah deploy | Migrasi KV gagal; periksa binding `DB_MONITORING` di `wrangler.jsonc` |
+| Daftar cadangan kosong | Cron belum berjalan (tunggu 03.00 WIB) atau tekan "Buat cadangan sekarang" |
 
 ## Catatan
 
