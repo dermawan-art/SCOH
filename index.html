@@ -64,13 +64,51 @@ function scSetDeptVal(el, v){
   function has(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
   /* Kode akses karyawan: dikirim sebagai header, disimpan di browser ini saja (tidak ikut disinkronkan) */
   function hdr(h){ var c = raw(KODE); if(c) h['X-SC-Key'] = c; return h; }
-  function askCode(){
-    if(Date.now() - lastAsk < 300000) return;            /* tanya paling sering 1x per 5 menit */
-    lastAsk = Date.now();
-    setTimeout(function(){
-      var c = window.prompt('Masukkan Kode Akses Safe Core (minta ke petugas Occupational Health):');
-      if(c && c.trim()){ put(KODE, c.trim()); syncNow(); }
-    }, 50);
+  /* Kotak kode akses di dalam halaman (window.prompt sering diblokir di browser WhatsApp/aplikasi lain) */
+  var autoAsked = false;
+  function el(t, css, txt){ var e = document.createElement(t); if(css) e.style.cssText = css; if(txt) e.textContent = txt; return e; }
+  function chip(show){
+    var c = document.getElementById('scKodeChip');
+    if(!show){ if(c) c.remove(); return; }
+    if(c || !document.body) return;
+    c = el('button', 'position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:99998;padding:10px 16px;border-radius:999px;border:1px solid #6ecdff;background:#0b2a6b;color:#fff;font:700 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer', '\uD83D\uDD11 Masukkan Kode Akses agar data tampil');
+    c.id = 'scKodeChip'; c.type = 'button'; c.style.setProperty('display', 'block', 'important'); c.onclick = function(){ askCode(true); };
+    document.body.appendChild(c);
+  }
+  function askCode(force){
+    if(!document.body){ document.addEventListener('DOMContentLoaded', function(){ askCode(force); }); return; }
+    chip(true);
+    if(document.getElementById('scKodeBox')) return;
+    if(force !== true){ if(autoAsked) return; autoAsked = true; }
+    var ov = el('div', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,10,40,.72);display:flex;align-items:center;justify-content:center;padding:18px');
+    ov.id = 'scKodeBox';
+    ov.style.setProperty('display', 'flex', 'important');   /* menang atas aturan CSS halaman yang menyembunyikan elemen baru */
+    var bx = el('div', 'width:100%;max-width:360px;background:#0b2a6b;border:1px solid #6ecdff;border-radius:18px;padding:20px;color:#fff;font-family:system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5)');
+    bx.appendChild(el('div', 'font-size:18px;font-weight:800;margin-bottom:6px', '\uD83D\uDD11 Kode Akses Safe Core'));
+    bx.appendChild(el('div', 'font-size:13.5px;opacity:.9;line-height:1.45;margin-bottom:12px', 'Masukkan kode akses dari petugas Occupational Health agar data tampil dan laporan tersimpan.'));
+    var inp = el('input', 'width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #6ecdff;background:#fff;color:#0b1b3d;font-size:16px');
+    inp.type = 'text'; inp.placeholder = 'Kode akses'; inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false; inp.setAttribute('autocorrect', 'off');
+    var msg = el('div', 'min-height:18px;margin-top:8px;font-size:13px;color:#ffd27a');
+    var row = el('div', 'display:flex;gap:10px;margin-top:12px');
+    var ok = el('button', 'flex:1;padding:12px;border-radius:12px;border:0;background:#2f6bff;color:#fff;font-weight:800;font-size:15px', 'Simpan'); ok.type = 'button';
+    var no = el('button', 'padding:12px 16px;border-radius:12px;border:1px solid #6ecdff;background:transparent;color:#fff;font-weight:700;font-size:15px', 'Nanti'); no.type = 'button';
+    no.onclick = function(){ ov.remove(); };
+    ok.onclick = function(){
+      var c = inp.value.trim();
+      if(!c){ msg.textContent = 'Kode belum diisi.'; return; }
+      ok.disabled = true; msg.textContent = 'Memeriksa kode\u2026';
+      fetch(API, { cache: 'no-store', headers: { 'X-SC-Key': c } }).then(function(r){
+        ok.disabled = false;
+        if(r.ok){ put(KODE, c); ov.remove(); chip(false); syncNow(); }
+        else if(r.status === 429){ msg.textContent = 'Terlalu banyak percobaan, coba lagi sebentar.'; }
+        else { msg.textContent = 'Kode salah. Periksa huruf besar/kecil dan coba lagi.'; }
+      }).catch(function(){ ok.disabled = false; msg.textContent = 'Tidak ada koneksi internet. Coba lagi.'; });
+    };
+    inp.onkeydown = function(e){ if(e.key === 'Enter') ok.onclick(); };
+    row.appendChild(ok); row.appendChild(no);
+    bx.appendChild(inp); bx.appendChild(msg); bx.appendChild(row); ov.appendChild(bx);
+    document.body.appendChild(ov);
+    setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 100);
   }
 
   /* Gabung 3 arah: L = lokal sekarang, R = cloud sekarang, B = basis (id->hash) saat terakhir tersinkron */
@@ -144,7 +182,7 @@ function scSetDeptVal(el, v){
     running = true;
     var plan = [], snap = [];
     fetch(API, { cache: 'no-store', headers: hdr({}) })
-      .then(function(r){ if(r.status === 403) askCode(); if(!r.ok) throw new Error('GET ' + r.status); return r.json(); })
+      .then(function(r){ if(r.status === 403) askCode(); else if(r.ok) chip(false); if(!r.ok) throw new Error('GET ' + r.status); return r.json(); })
       .then(function(remote){
         remote = (remote && typeof remote === 'object') ? remote : {};
         var keys = {}, k, i, changed = [];
@@ -1052,6 +1090,8 @@ html[data-theme="dark"] .co-logo{background:#fff;padding:4px 10px;mix-blend-mode
 .lp-eyebrow{display:inline-block;font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fff;margin-bottom:14px;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 .lp-hero h2,html[data-theme="light"] .lp-hero h2{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55)}
 .lp-hero .lp-copy>p{color:#fff;text-shadow:0 1px 12px rgba(0,0,0,.6);font-size:16px}
+.lp-visual .wg{grid-template-columns:1fr;gap:14px;margin:0}
+@media(max-width:800px){.lp-visual{margin-top:14px}}
 .lp-scroll{margin-top:30px;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.6);animation:lpBob 1.8s ease-in-out infinite}
 @keyframes lpBob{50%{transform:translateY(6px)}}
 .lp-visual .medal-host{margin-bottom:12px}
@@ -1395,59 +1435,13 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
    <div class="lp-info-s" id="lpKlasS"></div>
    <div id="lpKlasB"></div>
   </div>
-  <button type="button" class="lp-btn" data-go="wellness">Mulai Wellness Program</button><button type="button" class="lp-btn alt" onclick="scOpenSend()">📤 Kirim ke Admin</button>
-  <div class="lp-scroll" aria-hidden="true">Gulir ke bawah ↓</div>
+  <button type="button" class="lp-btn alt" onclick="scOpenSend()">📤 Kirim ke Admin</button>
  </div>
- <div class="lp-visual" data-speed=".22">
-  <div class="medal-host">
-  <section class="medal-stage" id="medalStage">
-  <div class="fx" id="medalFx"></div>
-  <div class="cheer" id="medalCheer">🎉 SELAMAT! 🎉</div>
-
-  <div class="medal-wrap" id="medalWrap" role="button" tabindex="0" aria-label="Medali emas Wellness, sentuh untuk perayaan">
-    <div class="medal-tilt" id="medalTilt">
-      <div class="medal-float">
-        <svg class="ribbon" viewBox="0 0 108 150" aria-hidden="true">
-          <defs>
-            <clipPath id="rbClip"><path d="M0 0H108V150L54 132L0 150Z"/></clipPath>
-            <linearGradient id="rbTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfa"/><stop offset="1" stop-color="#0db0ac"/></linearGradient>
-            <linearGradient id="rbGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdae5d"/><stop offset="1" stop-color="#fbfcfa"/></linearGradient>
-          </defs>
-          <g clip-path="url(#rbClip)">
-            <rect width="108" height="150" fill="#fbfcfa"/>
-            <rect x="36" y="0" width="72" height="30" fill="#cdae5d"/>
-            <rect x="0" y="30" width="36" height="30" fill="#0da7df"/>
-            <rect x="36" y="60" width="36" height="60" fill="#27c987"/>
-            <rect x="0" y="90" width="36" height="30" fill="#cdae5d"/>
-            <rect x="0" y="120" width="36" height="30" fill="url(#rbGold)"/>
-            <rect x="72" y="60" width="36" height="60" fill="url(#rbTeal)"/>
-            <rect x="72" y="120" width="36" height="18" fill="#0db0ac"/>
-            <rect x="72" y="138" width="36" height="12" fill="#0da7df"/>
-          </g>
-          <path d="M0 0H108V150L54 132L0 150Z" fill="none" stroke="#d5dcd8" stroke-width="1.5"/>
-        </svg>
-        <div class="medal">
-          <div class="layer l0"></div>
-          <div class="layer l1"></div>
-          <div class="layer l2"></div>
-          <div class="layer face">
-            <svg class="mdl-logo" viewBox="0 0 100 112" aria-label="Logo">
-              <defs><linearGradient id="lgShield" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#0da7df"/><stop offset="1" stop-color="#0db0ac"/></linearGradient></defs>
-              <path d="M50 4 L92 18 V54 C92 80 74 98 50 108 C26 98 8 80 8 54 V18 Z" fill="url(#lgShield)" stroke="#fbfcfa" stroke-width="5" stroke-linejoin="round"/>
-              <path d="M42 28 h16 v20 h20 v16 h-20 v20 h-16 v-20 h-20 v-16 h20 z" fill="#fbfcfa"/>
-              <path d="M24 64 h14 l6 -10 l8 22 l6 -12 h18" fill="none" stroke="#27c987" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="word">Wellness</span>
-            <span class="mdl-sub">CHAMPION</span>
-          </div>
-          <div class="shine"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="medal-hint" id="medalHint">Sentuh medali ✨</div>
-</section>
+ <div class="lp-visual">
+  <div class="wg no-print" id="wgCards" role="tablist" aria-label="Kelompok Wellness Program">
+   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false"><span class="wg-ic">📝</span><span class="wg-t">Pendaftaran Peserta</span><span class="wg-d">Daftar tanggal 1–5, tanggal 6 pertandingan berjalan</span><span class="wg-go">Buka →</span></button>
+   <button type="button" class="wg-card" data-wg="lap" role="tab" aria-selected="false"><span class="wg-ic">👟</span><span class="wg-t">Laporan Aktivitas</span><span class="wg-d">Kirim jarak jalan cepat &amp; bukti Strava</span><span class="wg-go">Buka →</span></button>
+   <button type="button" class="wg-card" data-wg="pub" role="tab" aria-selected="false"><span class="wg-ic">🏆</span><span class="wg-t">Pemenang</span><span class="wg-d">Klasemen &amp; juara tiap kategori</span><span class="wg-go">Buka →</span></button>
   </div>
  </div>
 </div>
@@ -1464,11 +1458,6 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
  <!-- TAB 01: WELLNESS PROGRAM (TERBUKA BEBAS) -->
  <section id="wellness" class="tab-content">
   <div class="wg-back no-print" id="wgBack"><button type="button" id="wgBackBtn">← Kembali</button><b id="wgBackTitle"></b></div>
-  <div class="wg no-print" id="wgCards" role="tablist" aria-label="Kelompok Wellness Program">
-   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false"><span class="wg-ic">📝</span><span class="wg-t">Pendaftaran Peserta</span><span class="wg-d">Daftar tanggal 1–5, tanggal 6 pertandingan berjalan</span><span class="wg-go">Buka →</span></button>
-   <button type="button" class="wg-card" data-wg="lap" role="tab" aria-selected="false"><span class="wg-ic">👟</span><span class="wg-t">Laporan Aktivitas</span><span class="wg-d">Kirim jarak jalan cepat &amp; bukti Strava</span><span class="wg-go">Buka →</span></button>
-   <button type="button" class="wg-card" data-wg="pub" role="tab" aria-selected="false"><span class="wg-ic">🏆</span><span class="wg-t">Pemenang</span><span class="wg-d">Klasemen &amp; juara tiap kategori</span><span class="wg-go">Buka →</span></button>
-  </div>
   <!-- PEMENANG PER KATEGORI USIA (publik, tampilan sama dengan Dashboard) -->
   <div class="p3-card no-print" id="wlPub">
    <h3>🏆 Pemenang Wellness Program per Kategori</h3>
@@ -5793,6 +5782,7 @@ function generateOfficialRefillFormHTML(rec){
       cheer=document.getElementById('medalCheer'),
       hint=document.getElementById('medalHint'),
       stage=document.getElementById('medalStage');
+  if(!wrap||!stage) return; /* medali tidak ditampilkan di halaman karyawan */
   var colors=['#cdae5d','#0da7df','#27c987','#0db0ac','#e0c57e','#0da7df','#27c987'];
   var count=0,active=false,activeT=null,animT=null;
   var hints=['Sentuh medali ✨','Sentuh lagi 👆','Sentuh saat medali berputar 🏅🏅🏅','Sentuh terus, anggap mainan 😄'];
