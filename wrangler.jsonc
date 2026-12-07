@@ -4,12 +4,27 @@
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Wajib: semua permintaan lewat Worker dulu, supaya kunci /dashboard benar-benar aktif.
+    "run_worker_first": true
   },
+  // Penyimpanan data utama (anti-tertimpa). Kelas SyncStore ada di worker.js.
+  "durable_objects": {
+    "bindings": [{ "name": "SYNC_STORE", "class_name": "SyncStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncStore"] }],
+  // KV lama: hanya dibaca SEKALI untuk menyalin data ke Durable Object. Jangan dihapus dulu.
   "kv_namespaces": [
     {
       "binding": "DB_MONITORING",
       "id": "2e4b04fb11d64f81a34d23a814d3a053"
     }
+  ],
+  // Pembatas laju per alamat IP. Satu kantor biasanya satu IP, jadi batasnya sengaja longgar.
+  "ratelimits": [
+    { "name": "RL_BACA", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_TULIS", "namespace_id": "1002", "simple": { "limit": 150, "period": 60 } },
+    // Hanya dihitung untuk percobaan kode akses yang SALAH (anti tebak-tebakan)
+    { "name": "RL_GAGAL", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
   ]
 }
