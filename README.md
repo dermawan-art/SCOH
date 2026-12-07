@@ -32,11 +32,11 @@ Aplikasi web berbasis *cloud* untuk memantau data, status, dan aktivitas secara 
 
 ## Riwayat Pembaruan (Otomatis)
 <!-- START_COMMITS -->
+- **2026-12-07** — Refactor worker.js for Durable Object and API access
+- **2026-12-07** — Update riwayat perubahan otomatis
 - **2026-12-07** — Add run_worker_first option and update bindings
 - **2026-12-05** — Update riwayat perubahan otomatis
 - **2026-12-05** — Add department field to registration form
-- **2026-12-05** — Update riwayat perubahan otomatis
-- **2026-12-05** — Update print statement from 'Hello' to 'Goodbye'
 <!-- END_COMMITS -->
 
 
