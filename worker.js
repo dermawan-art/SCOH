@@ -9,6 +9,9 @@
 //  - /api/sync-all WAJIB membawa kode akses karyawan (header X-SC-Key = secret EMPLOYEE_KEY)
 //    atau login admin (dari situs sendiri). Percobaan gagal dibatasi lajunya.
 //  - Seluruh /dashboard* dikunci Basic Auth (butuh "run_worker_first": true di wrangler.jsonc).
+//  - Cadangan otomatis tiap hari (Cron Trigger) ke KV, disimpan HARI_SIMPAN hari. Kelola di /dashboard/cadangan.
+//    Cadangan TIDAK menyertakan foto Wellness (strava/selfie) agar kecil.
+//  - Foto Wellness: unduh per bulan (ZIP) dan hapus otomatis/manual di /dashboard/foto.
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -17,6 +20,10 @@ const LEGACY_KEY = "semua_data_scoh";
 const MAKS_NILAI = 24 * 1024 * 1024; // batas satu nilai, dalam byte
 const MAKS_BODY = 26 * 1024 * 1024;  // batas ukuran permintaan
 const UKURAN_POTONGAN = 400000;      // karakter per baris SQLite (batas baris 2 MB)
+const HARI_SIMPAN = 14;              // lama cadangan disimpan di KV
+const TTL_CADANGAN = HARI_SIMPAN * 24 * 3600;
+const POLA_TAG = /^\d{4}-\d{2}-\d{2}(-[a-z0-9]+)?$/;
+const KUNCI_WELLNESS = "p3k_wellness_records";
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const json = (obj, status = 200, extra = {}) =>
@@ -48,6 +55,32 @@ function parseArray(v) {
   }
 }
 const ukuranByte = (s) => new TextEncoder().encode(s).length;
+
+// Tanggal (WIB) "YYYY-MM-DD", digeser selisih hari
+function tanggalWIB(selisihHari) {
+  return new Date(Date.now() + 7 * 3600 * 1000 + (selisihHari || 0) * 86400 * 1000).toISOString().slice(0, 10);
+}
+
+const punyaFoto = (r) => !!(r && typeof r === "object" && (r.strava || r.selfie));
+
+// Salinan daftar tanpa foto (strava/selfie). "tanda" (opsional) dicatat di record sebagai fotoDihapus.
+function tanpaFoto(arr, tanda, hanya) {
+  return arr.map((r) => {
+    if (!punyaFoto(r) || (hanya && !hanya(r))) return r;
+    const c = { ...r };
+    delete c.strava;
+    delete c.selfie;
+    if (tanda) c.fotoDihapus = tanda;
+    return c;
+  });
+}
+
+// Nama cadangan memakai waktu WIB: "2026-12-08" (harian) atau "2026-12-08-manual0930"
+function tagWIB(akhiran) {
+  const w = new Date(Date.now() + 7 * 3600 * 1000).toISOString();
+  const hari = w.slice(0, 10);
+  return akhiran ? hari + "-" + akhiran + w.slice(11, 13) + w.slice(14, 16) : hari;
+}
 
 // ───────────────────────── Durable Object: penyimpanan data ─────────────────────────
 export class SyncStore extends DurableObject {
@@ -99,17 +132,80 @@ export class SyncStore extends DurableObject {
     return baris.length ? baris.map((b) => b.v).join("") : null;
   }
 
+  tulisMentah(k, nilai) {
+    this.sql.exec("DELETE FROM data WHERE k = ?", k);
+    if (nilai.length === 0) {
+      this.sql.exec("INSERT INTO data (k, i, v) VALUES (?, 0, '')", k);
+      return;
+    }
+    for (let i = 0, n = 0; i < nilai.length; i += UKURAN_POTONGAN, n++) {
+      this.sql.exec("INSERT INTO data (k, i, v) VALUES (?, ?, ?)", k, n, nilai.slice(i, i + UKURAN_POTONGAN));
+    }
+  }
+
   tulis(k, nilai) {
+    this.ctx.storage.transactionSync(() => this.tulisMentah(k, nilai));
+  }
+
+  // ── Cadangan ──
+  // Foto data dibaca sekaligus (tanpa await) agar konsisten, lalu disalin ke KV per kunci.
+  async cadangkan(tag) {
+    const kv = this.env.DB_MONITORING;
+    if (!kv) throw new Error("KV untuk cadangan tidak tersedia");
+    const foto = {};
+    for (const r of this.sql.exec("SELECT DISTINCT k FROM data ORDER BY k").toArray()) {
+      if (!kunciBoleh(r.k)) continue;
+      let v = this.baca(r.k);
+      if (v === null) continue;
+      if (r.k === KUNCI_WELLNESS) {
+        const arr = parseArray(v);
+        if (arr) v = JSON.stringify(tanpaFoto(arr)); // foto tidak ikut dicadangkan
+      }
+      foto[r.k] = v;
+    }
+    const kunci = Object.keys(foto);
+    for (const k of kunci) await kv.put("bak:" + tag + ":" + k, foto[k], { expirationTtl: TTL_CADANGAN });
+    // _meta ditulis terakhir: cadangan baru dianggap ada bila semua datanya sudah masuk
+    await kv.put("bak:" + tag + ":_meta", JSON.stringify({ waktu: new Date().toISOString(), kunci, tanpaFoto: true }), { expirationTtl: TTL_CADANGAN });
+    return { sukses: true, tag, jumlah: kunci.length };
+  }
+
+  async pulihkan(tag) {
+    const kv = this.env.DB_MONITORING;
+    if (!kv) return { status: 500, data: { sukses: false, error: "KV untuk cadangan tidak tersedia" } };
+    const metaTeks = await kv.get("bak:" + tag + ":_meta");
+    if (!metaTeks) return { status: 404, data: { sukses: false, error: "Cadangan tidak ditemukan atau sudah kedaluwarsa" } };
+    const { kunci } = JSON.parse(metaTeks);
+    const isi = {};
+    for (const k of kunci) {
+      if (!kunciBoleh(k)) continue;
+      const v = await kv.get("bak:" + tag + ":" + k);
+      if (v === null) return { status: 409, data: { sukses: false, error: "Cadangan tidak lengkap" } };
+      isi[k] = v;
+    }
+    // Cadangan tidak berisi foto: jangan hapus foto yang masih ada sekarang
+    if (isi[KUNCI_WELLNESS] !== undefined) {
+      const cadang = parseArray(isi[KUNCI_WELLNESS]);
+      if (cadang) {
+        const kini = new Map();
+        (parseArray(this.baca(KUNCI_WELLNESS)) || []).forEach((r) => { if (r && r.id != null) kini.set(r.id, r); });
+        isi[KUNCI_WELLNESS] = JSON.stringify(
+          cadang.map((r) => {
+            if (r && r.id != null && !punyaFoto(r) && !r.fotoDihapus) {
+              const c = kini.get(r.id);
+              if (punyaFoto(c)) return { ...r, strava: c.strava || "", selfie: c.selfie || "" };
+            }
+            return r;
+          })
+        );
+      }
+    }
+    const pengaman = tagWIB("pra"); // foto kondisi saat ini, supaya pemulihan bisa dibatalkan
+    await this.cadangkan(pengaman);
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec("DELETE FROM data WHERE k = ?", k);
-      if (nilai.length === 0) {
-        this.sql.exec("INSERT INTO data (k, i, v) VALUES (?, 0, '')", k);
-        return;
-      }
-      for (let i = 0, n = 0; i < nilai.length; i += UKURAN_POTONGAN, n++) {
-        this.sql.exec("INSERT INTO data (k, i, v) VALUES (?, ?, ?)", k, n, nilai.slice(i, i + UKURAN_POTONGAN));
-      }
+      for (const [k, v] of Object.entries(isi)) this.tulisMentah(k, v);
     });
+    return { status: 200, data: { sukses: true, dipulihkan: Object.keys(isi).length, pengaman } };
   }
 
   async bacaSemua() {
@@ -159,6 +255,72 @@ export class SyncStore extends DurableObject {
     if (ukuranByte(baru) > MAKS_NILAI) return { status: 413, data: { sukses: false, error: "Data terlalu besar" } };
     this.tulis(key, baru);
     return { status: 200, data: { sukses: true } };
+  }
+
+  // ── Foto Wellness ──
+  ambilMeta(k) {
+    const b = this.sql.exec("SELECT v FROM meta WHERE k = ?", k).toArray();
+    return b.length ? b[0].v : null;
+  }
+
+  daftarWellness() {
+    return parseArray(this.baca(KUNCI_WELLNESS)) || [];
+  }
+
+  ringkasanFoto(hari) {
+    const potong = hari > 0 ? tanggalWIB(-hari) : null;
+    const per = {};
+    let total = 0, bytes = 0, akanDihapus = 0;
+    for (const r of this.daftarWellness()) {
+      if (!punyaFoto(r)) continue;
+      const bln = String(r.date || "").slice(0, 7) || "tanpa-tanggal";
+      const b = (r.strava || "").length + (r.selfie || "").length;
+      per[bln] = per[bln] || { bln, jumlah: 0, bytes: 0 };
+      per[bln].jumlah++;
+      per[bln].bytes += b;
+      total++;
+      bytes += b;
+      if (potong && String(r.date || "") < potong) akanDihapus++;
+    }
+    const bulan = Object.values(per)
+      .sort((a, b) => (a.bln < b.bln ? 1 : -1))
+      .map((x) => ({ bln: x.bln, jumlah: x.jumlah, mb: Math.round((x.bytes / 1048576) * 10) / 10 }));
+    return {
+      bulan, total, mb: Math.round((bytes / 1048576) * 10) / 10, akanDihapus,
+      pengaturan: { hari: parseInt(this.ambilMeta("hapus_foto_hari") || "0", 10) || 0 },
+    };
+  }
+
+  fotoBulan(bln, mulai, jumlah) {
+    const daftar = this.daftarWellness()
+      .filter((r) => punyaFoto(r) && (String(r.date || "").slice(0, 7) || "tanpa-tanggal") === bln)
+      .sort((a, b) => (String(a.date) < String(b.date) ? -1 : 1));
+    const records = daftar.slice(mulai, mulai + jumlah).map((r) => ({
+      id: r.id, company: r.company, nik: r.nik, name: r.name, date: r.date,
+      distanceKm: r.distanceKm, durationMin: r.durationMin, strava: r.strava || "", selfie: r.selfie || "",
+    }));
+    return { total: daftar.length, records };
+  }
+
+  // Hapus foto (bukan record) yang tanggalnya lebih lama dari "hari" hari. Tidak bisa dibatalkan.
+  hapusFoto(hari) {
+    if (!(hari >= 7)) return { sukses: false, error: "Minimal 7 hari" };
+    const potong = tanggalWIB(-hari);
+    const arr = this.daftarWellness();
+    let dihapus = 0;
+    const baru = tanpaFoto(arr, tanggalWIB(0), (r) => { const lama = String(r.date || "") < potong; if (lama) dihapus++; return lama; });
+    if (dihapus > 0) this.tulis(KUNCI_WELLNESS, JSON.stringify(baru));
+    return { sukses: true, dihapus, sebelum: potong };
+  }
+
+  aturHapusOtomatis(hari) {
+    this.sql.exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('hapus_foto_hari', ?)", String(hari));
+    return { sukses: true, hari };
+  }
+
+  hapusFotoOtomatis() {
+    const hari = parseInt(this.ambilMeta("hapus_foto_hari") || "0", 10) || 0;
+    return hari >= 7 ? this.hapusFoto(hari) : { sukses: true, dihapus: 0, nonaktif: true };
   }
 }
 
@@ -238,8 +400,211 @@ async function bolehLewat(env, namaBinding, request) {
 
 const tolakLaju = () => json({ sukses: false, error: "Terlalu banyak permintaan, coba lagi sebentar" }, 429, { "Retry-After": "30" });
 
+
+// ───────────────────────── Halaman admin cadangan ─────────────────────────
+const HALAMAN_CADANGAN = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cadangan Data | Safe Core</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#071a45;color:#fff;margin:0;padding:18px}
+.k{max-width:640px;margin:0 auto}
+h1{font-size:20px}
+p{font-size:14px;opacity:.85;line-height:1.5}
+.b{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#0b2a6b;border:1px solid #2f6bff;border-radius:12px;padding:10px 12px;margin:8px 0;flex-wrap:wrap}
+button,a.t{padding:9px 12px;border-radius:10px;border:0;background:#2f6bff;color:#fff;font-weight:700;font-size:14px;text-decoration:none;cursor:pointer}
+button.m{background:#b3261e}
+#pesan{min-height:20px;color:#ffd27a;font-size:14px;margin:8px 0}
+</style></head><body><div class="k">
+<h1>Cadangan Data Safe Core</h1>
+<p>Cadangan otomatis dibuat setiap hari sekitar pukul 03.00 WIB dan disimpan ${HARI_SIMPAN} hari. Unduh untuk menyimpan salinan sendiri, atau Pulihkan untuk mengembalikan data ke tanggal tertentu.</p>
+<button id="buat">Buat cadangan sekarang</button><div id="pesan"></div><div id="daftar">Memuat...</div>
+<p><a href="/dashboard" style="color:#8fd3ff">Kembali ke dashboard</a> | <a href="/dashboard/foto" style="color:#8fd3ff">Foto Wellness</a></p>
+</div><script>
+var d=document.getElementById('daftar'),p=document.getElementById('pesan');
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function muat(){fetch('/dashboard/cadangan/daftar',{cache:'no-store'}).then(function(r){return r.json()}).then(function(a){
+ if(!a.length){d.textContent='Belum ada cadangan.';return}
+ d.innerHTML=a.map(function(x){var w=x.waktu?new Date(x.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'';
+  return '<div class="b"><div><b>'+esc(x.tag)+'</b><br><small>'+esc(w)+' | '+x.jumlah+' data</small></div><div><a class="t" href="/dashboard/cadangan/unduh?tgl='+encodeURIComponent(x.tag)+'">Unduh</a> <button class="m" data-t="'+esc(x.tag)+'">Pulihkan</button></div></div>'}).join('')
+ }).catch(function(){d.textContent='Gagal memuat daftar.'})}
+d.onclick=function(e){var t=e.target.getAttribute&&e.target.getAttribute('data-t');if(!t)return;
+ if(!confirm('Pulihkan data dari cadangan '+t+'? Data yang ada di cadangan akan menimpa data saat ini. Cadangan pengaman dibuat otomatis lebih dulu.'))return;
+ p.textContent='Memulihkan...';
+ fetch('/dashboard/cadangan/pulihkan?tgl='+encodeURIComponent(t),{method:'POST'}).then(function(r){return r.json()}).then(function(j){p.textContent=j.sukses?'Selesai: '+j.dipulihkan+' data dipulihkan. Cadangan pengaman: '+j.pengaman:'Gagal: '+(j.error||'');muat()}).catch(function(){p.textContent='Gagal memulihkan.'})};
+document.getElementById('buat').onclick=function(){p.textContent='Membuat cadangan...';fetch('/dashboard/cadangan/buat',{method:'POST'}).then(function(r){return r.json()}).then(function(j){p.textContent=j.sukses?'Cadangan dibuat: '+j.tag:'Gagal: '+(j.error||'');muat()}).catch(function(){p.textContent='Gagal.'})};
+muat();
+</script></body></html>`;
+
+// Rute admin cadangan (sudah lolos Basic Auth karena berada di bawah /dashboard)
+async function rutCadangan(request, env, url, path) {
+  const kv = env.DB_MONITORING;
+  const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+  const bagian = path.replace(/\/+$/, "");
+
+  if (request.method === "GET" && bagian === "/dashboard/cadangan") {
+    return new Response(HALAMAN_CADANGAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+
+  if (request.method === "GET" && bagian === "/dashboard/cadangan/daftar") {
+    const hasil = [];
+    let cursor;
+    do {
+      const l = await kv.list({ prefix: "bak:", cursor });
+      for (const { name } of l.keys) {
+        if (!name.endsWith(":_meta")) continue;
+        const tag = name.slice(4, -6);
+        if (!POLA_TAG.test(tag)) continue;
+        let meta = {};
+        try { meta = JSON.parse((await kv.get(name)) || "{}"); } catch { /* abaikan */ }
+        hasil.push({ tag, waktu: meta.waktu || null, jumlah: Array.isArray(meta.kunci) ? meta.kunci.length : 0 });
+      }
+      cursor = l.list_complete ? undefined : l.cursor;
+    } while (cursor);
+    hasil.sort((a, b) => String(b.waktu || b.tag).localeCompare(String(a.waktu || a.tag)));
+    return json(hasil);
+  }
+
+  if (request.method === "GET" && bagian === "/dashboard/cadangan/unduh") {
+    const tag = url.searchParams.get("tgl") || "";
+    if (!POLA_TAG.test(tag)) return json({ sukses: false, error: "Tanggal tidak valid" }, 400);
+    const metaTeks = await kv.get("bak:" + tag + ":_meta");
+    if (!metaTeks) return json({ sukses: false, error: "Cadangan tidak ditemukan" }, 404);
+    const meta = JSON.parse(metaTeks);
+    const data = {};
+    for (const k of meta.kunci) {
+      if (!kunciBoleh(k)) continue;
+      const v = await kv.get("bak:" + tag + ":" + k);
+      if (v !== null) data[k] = v;
+    }
+    return new Response(JSON.stringify({ tag, waktu: meta.waktu, data }), {
+      headers: { ...JSON_HEADERS, "Content-Disposition": 'attachment; filename="safecore-' + tag + '.json"' },
+    });
+  }
+
+  if (request.method === "POST" && (bagian === "/dashboard/cadangan/buat" || bagian === "/dashboard/cadangan/pulihkan")) {
+    if (!dariSitusSendiri(request, url)) return json({ sukses: false, error: "Hanya dari halaman dashboard" }, 403);
+    if (bagian === "/dashboard/cadangan/buat") return json(await stub.cadangkan(tagWIB("manual")));
+    const tag = url.searchParams.get("tgl") || "";
+    if (!POLA_TAG.test(tag)) return json({ sukses: false, error: "Tanggal tidak valid" }, 400);
+    const hasil = await stub.pulihkan(tag);
+    return json(hasil.data, hasil.status);
+  }
+
+  return new Response("Not found", { status: 404 });
+}
+
+// ───────────────────────── Halaman admin foto Wellness ─────────────────────────
+const HALAMAN_FOTO = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Foto Wellness | Safe Core</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#071a45;color:#fff;margin:0;padding:18px}
+.k{max-width:640px;margin:0 auto}
+h1{font-size:20px}h2{font-size:16px;margin:22px 0 6px}
+p,label{font-size:14px;opacity:.9;line-height:1.5}
+.b{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#0b2a6b;border:1px solid #2f6bff;border-radius:12px;padding:10px 12px;margin:8px 0;flex-wrap:wrap}
+button{padding:9px 12px;border-radius:10px;border:0;background:#2f6bff;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+button:disabled{opacity:.5}button.m{background:#b3261e}
+input[type=number]{width:80px;padding:8px;border-radius:8px;border:1px solid #6ecdff;font-size:15px}
+#pesan{min-height:20px;color:#ffd27a;font-size:14px;margin:8px 0}
+a{color:#8fd3ff}
+</style></head><body><div class="k">
+<h1>Foto Wellness (Strava dan selfie)</h1>
+<p>Unduh foto per bulan sebagai file ZIP sebelum foto dihapus. Yang dihapus hanya foto; data peserta, jarak, dan durasi tetap ada. Penghapusan tidak bisa dibatalkan dan foto tidak ikut dalam cadangan.</p>
+<div id="pesan"></div>
+<h2>Foto per bulan</h2><div id="daftar">Memuat...</div>
+<h2>Hapus foto lama</h2>
+<div class="b"><div><label>Foto yang lebih lama dari <input type="number" id="hari" min="7" max="3650" value="60"> hari</label><br><label><input type="checkbox" id="oto"> Hapus otomatis setiap hari (pukul 03.00 WIB)</label></div>
+<div><button id="simpan">Simpan</button></div></div>
+<div class="b"><div id="info">...</div><div><button class="m" id="hapus">Hapus sekarang</button></div></div>
+<p><a href="/dashboard">Kembali ke dashboard</a> | <a href="/dashboard/cadangan">Cadangan data</a></p>
+</div><script>
+var T=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function u16(v){return[v&255,(v>>>8)&255]}
+function u32(v){return[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]}
+function buatZip(files){var parts=[],cen=[],off=0,enc=new TextEncoder();
+ files.forEach(function(f){var nm=enc.encode(f.name),cr=crc(f.data),sz=f.data.length;
+  var lh=new Uint8Array([].concat([0x50,0x4b,3,4],u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(cr),u32(sz),u32(sz),u16(nm.length),u16(0)));
+  parts.push(lh,nm,f.data);cen.push({nm:nm,cr:cr,sz:sz,off:off});off+=lh.length+nm.length+sz});
+ var cs=off,csz=0;
+ cen.forEach(function(e){var ch=new Uint8Array([].concat([0x50,0x4b,1,2],u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(e.cr),u32(e.sz),u32(e.sz),u16(e.nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(e.off)));parts.push(ch,e.nm);csz+=ch.length+e.nm.length});
+ parts.push(new Uint8Array([].concat([0x50,0x4b,5,6],u16(0),u16(0),u16(cen.length),u16(cen.length),u32(csz),u32(cs),u16(0))));
+ return new Blob(parts,{type:'application/zip'})}
+function bytes(d){var i=d.indexOf(',');var b=atob(d.slice(i+1)),u=new Uint8Array(b.length);for(var j=0;j<b.length;j++)u[j]=b.charCodeAt(j);return u}
+function ext(d){return d.indexOf('data:image/png')===0?'png':'jpg'}
+function bersih(s){return String(s||'').replace(/[^A-Za-z0-9._-]+/g,'_').slice(0,40)}
+function csv(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+var p=document.getElementById('pesan'),d=document.getElementById('daftar');
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hari(){return parseInt(document.getElementById('hari').value,10)||0}
+function muat(){fetch('/dashboard/foto/ringkasan?hari='+hari(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+ if(j.pengaturan&&j.pengaturan.hari>0&&!muat.sudah){document.getElementById('hari').value=j.pengaturan.hari}
+ document.getElementById('oto').checked=!!(j.pengaturan&&j.pengaturan.hari>0);muat.sudah=1;
+ document.getElementById('info').textContent='Total '+j.total+' record berfoto (sekitar '+j.mb+' MB). Akan dihapus sekarang: '+j.akanDihapus+' record.';
+ d.innerHTML=j.bulan.length?j.bulan.map(function(x){return '<div class="b"><div><b>'+esc(x.bln)+'</b><br><small>'+x.jumlah+' record | sekitar '+x.mb+' MB</small></div><button data-b="'+esc(x.bln)+'" data-n="'+x.jumlah+'">Unduh ZIP</button></div>'}).join(''):'Tidak ada foto tersimpan.'
+ }).catch(function(){d.textContent='Gagal memuat.'})}
+d.onclick=function(e){var b=e.target.getAttribute&&e.target.getAttribute('data-b');if(!b)return;var btn=e.target;btn.disabled=true;unduh(b,parseInt(btn.getAttribute('data-n'),10)).then(function(){btn.disabled=false}).catch(function(x){btn.disabled=false;p.textContent='Gagal: '+x.message})};
+async function unduh(bln,total){var files=[],baris=['perusahaan,nik,nama,tanggal,jarak_km,durasi_menit,file_strava,file_selfie'],mulai=0,N=25;
+ while(mulai<total){p.textContent='Mengambil foto '+Math.min(mulai+N,total)+' dari '+total+'...';
+  var r=await fetch('/dashboard/foto/data?bln='+encodeURIComponent(bln)+'&mulai='+mulai+'&jumlah='+N,{cache:'no-store'});if(!r.ok)throw new Error('server '+r.status);
+  var j=await r.json();if(!j.records.length)break;
+  j.records.forEach(function(x){var base=bersih(x.company)+'_'+bersih(x.nik)+'_'+bersih(x.name)+'_'+bersih(x.date),fs='',fe='';
+   if(x.strava){fs=bln+'/'+base+'_strava.'+ext(x.strava);files.push({name:fs,data:bytes(x.strava)})}
+   if(x.selfie){fe=bln+'/'+base+'_selfie.'+ext(x.selfie);files.push({name:fe,data:bytes(x.selfie)})}
+   baris.push([x.company,x.nik,x.name,x.date,x.distanceKm,x.durationMin,fs,fe].map(csv).join(','))});
+  mulai+=j.records.length}
+ files.push({name:bln+'/daftar.csv',data:new TextEncoder().encode('\\uFEFF'+baris.join('\\r\\n'))});
+ var a=document.createElement('a');a.href=URL.createObjectURL(buatZip(files));a.download='foto-wellness-'+bln+'.zip';document.body.appendChild(a);a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);p.textContent='ZIP siap: '+files.length+' file. Cek folder Unduhan.'}
+document.getElementById('hari').onchange=muat;
+document.getElementById('simpan').onclick=function(){var h=document.getElementById('oto').checked?hari():0;if(h&&h<7){p.textContent='Minimal 7 hari.';return}
+ fetch('/dashboard/foto/pengaturan?hari='+h,{method:'POST'}).then(function(r){return r.json()}).then(function(j){p.textContent=j.sukses?(h?'Tersimpan: foto lebih dari '+h+' hari dihapus otomatis.':'Hapus otomatis dimatikan.'):'Gagal: '+(j.error||'');muat()})};
+document.getElementById('hapus').onclick=function(){var h=hari();if(h<7){p.textContent='Minimal 7 hari.';return}
+ if(!confirm('Hapus foto yang lebih lama dari '+h+' hari? Pastikan sudah diunduh. Ini tidak bisa dibatalkan.'))return;
+ fetch('/dashboard/foto/hapus?hari='+h,{method:'POST'}).then(function(r){return r.json()}).then(function(j){p.textContent=j.sukses?'Selesai: foto '+j.dihapus+' record dihapus.':'Gagal: '+(j.error||'');muat()})};
+muat();
+</script></body></html>`;
+
+// Rute admin foto Wellness (di bawah /dashboard, sudah lolos Basic Auth)
+async function rutFoto(request, env, url, path) {
+  const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+  const bagian = path.replace(/\/+$/, "");
+  const angka = (nama, awal) => { const n = parseInt(url.searchParams.get(nama) || "", 10); return Number.isFinite(n) ? n : awal; };
+
+  if (request.method === "GET" && bagian === "/dashboard/foto") {
+    return new Response(HALAMAN_FOTO, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  if (request.method === "GET" && bagian === "/dashboard/foto/ringkasan") {
+    return json(await stub.ringkasanFoto(Math.max(0, angka("hari", 0))));
+  }
+  if (request.method === "GET" && bagian === "/dashboard/foto/data") {
+    const bln = url.searchParams.get("bln") || "";
+    if (!/^(\d{4}-\d{2}|tanpa-tanggal)$/.test(bln)) return json({ sukses: false, error: "Bulan tidak valid" }, 400);
+    return json(await stub.fotoBulan(bln, Math.max(0, angka("mulai", 0)), Math.min(50, Math.max(1, angka("jumlah", 25)))));
+  }
+  if (request.method === "POST" && (bagian === "/dashboard/foto/pengaturan" || bagian === "/dashboard/foto/hapus")) {
+    if (!dariSitusSendiri(request, url)) return json({ sukses: false, error: "Hanya dari halaman dashboard" }, 403);
+    const hari = angka("hari", -1);
+    if (bagian === "/dashboard/foto/pengaturan") {
+      if (!(hari === 0 || (hari >= 7 && hari <= 3650))) return json({ sukses: false, error: "Hari tidak valid" }, 400);
+      return json(await stub.aturHapusOtomatis(hari));
+    }
+    if (!(hari >= 7 && hari <= 3650)) return json({ sukses: false, error: "Minimal 7 hari" }, 400);
+    return json(await stub.hapusFoto(hari));
+  }
+  return new Response("Not found", { status: 404 });
+}
+
 // ───────────────────────── Router ─────────────────────────
 export default {
+  // Cadangan harian (Cron Trigger di wrangler.jsonc)
+  async scheduled(event, env, ctx) {
+    const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+    ctx.waitUntil(
+      (async () => {
+        try { await stub.hapusFotoOtomatis(); } catch (e) { console.error("Hapus foto gagal:", e && e.message); }
+        try { await stub.cadangkan(tagWIB()); } catch (e) { console.error("Cadangan gagal:", e && e.message); }
+      })()
+    );
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.toLowerCase();
@@ -251,6 +616,20 @@ export default {
           status: 401,
           headers: { "WWW-Authenticate": 'Basic realm="Area Khusus Pemilik"' },
         });
+      }
+      if (path === "/dashboard/foto" || path.startsWith("/dashboard/foto/")) {
+        try {
+          return await rutFoto(request, env, url, path);
+        } catch (err) {
+          return json({ sukses: false, error: err.message }, 500);
+        }
+      }
+      if (path === "/dashboard/cadangan" || path.startsWith("/dashboard/cadangan/")) {
+        try {
+          return await rutCadangan(request, env, url, path);
+        } catch (err) {
+          return json({ sukses: false, error: err.message }, 500);
+        }
       }
       return env.ASSETS.fetch(request);
     }
