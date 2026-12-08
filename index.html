@@ -4614,13 +4614,30 @@ function wlFindReg(company, nik, month){ const k = wlNorm(nik); return getWellne
 function wlPrefill(){
  const hint = $("wlNikHint"), nik = $("wlNik").value.trim(); if(!hint)return;
  const month = ($("wlDate").value || wlToday()).slice(0, 7);
- if(!nik){ hint.textContent = ""; return; }
- const g = wlFindReg($("wlCompany").value, nik, month);
+ const nameEl = $("wlName"), phoneEl = $("wlPhone");
+ const clearAuto = () => { [nameEl, phoneEl].forEach(el => { if(el.dataset.auto === "1"){ el.value = ""; el.dataset.auto = ""; } }); };
+ if(!nik){ hint.textContent = ""; clearAuto(); return; }
+ const k = wlNorm(nik), regs = getWellnessRegs();
+ let g = wlFindReg($("wlCompany").value, nik, month);
+ if(!g){
+  /* No Induk sama tetapi perusahaan di form belum sesuai: pakai data pendaftaran dan pilihkan perusahaannya */
+  const alt = regs.filter(r => r.month === month && r.nikKey === k);
+  if(alt.length === 1){ g = alt[0]; $("wlCompany").value = g.company; }
+ }
  if(g){
-  if(!$("wlName").value) $("wlName").value = g.name || ""; if(!$("wlPhone").value) $("wlPhone").value = g.phone || "";
-  hint.style.color = "var(--green)"; hint.textContent = "✓ Terdaftar sebagai peserta " + wlMonthLabel(month) + " (" + g.name + ")";
+  if(!nameEl.value || nameEl.dataset.auto === "1"){ nameEl.value = g.name || ""; nameEl.dataset.auto = "1"; }
+  if(!phoneEl.value || phoneEl.dataset.auto === "1"){ phoneEl.value = g.phone || ""; phoneEl.dataset.auto = "1"; }
+  hint.style.color = "var(--green)";
+  hint.textContent = "✓ Terdaftar sebagai peserta " + wlMonthLabel(month) + " (" + (g.name || "") + (g.dept ? " • " + g.dept : "") + ")";
  }else{
-  hint.style.color = "var(--red)"; hint.textContent = "✗ Belum terdaftar sebagai peserta " + wlMonthLabel(month) + ". Daftar dulu di bagian 1 (dibuka tanggal 1–" + WELLNESS_REG_CLOSE_DAY + ").";
+  clearAuto();
+  if(!regs.length){
+   hint.style.color = "var(--amber)";
+   hint.textContent = "⏳ Data peserta belum termuat di perangkat ini. Pastikan internet aktif dan kode akses sudah dimasukkan, tunggu beberapa detik.";
+  }else{
+   hint.style.color = "var(--red)";
+   hint.textContent = "✗ Belum terdaftar sebagai peserta " + wlMonthLabel(month) + ". Daftar dulu di bagian 1 (dibuka tanggal 1–" + WELLNESS_REG_CLOSE_DAY + ").";
+  }
  }
 }
 
@@ -6296,6 +6313,18 @@ html[data-theme="dark"] .wg-card{background:rgba(2,8,34,.78)!important}
 (function(){var n=document.getElementById('lpPeserta'),t=document.querySelector('.wg-card[data-wg="pub"] .wg-d');if(!n||!t)return;
 var base=t.textContent;function u(){t.textContent=base+' \u2022 '+((n.textContent||'0').trim())+' peserta'}
 u();try{new MutationObserver(u).observe(n,{childList:true,characterData:true,subtree:true})}catch(e){}})();
+</script>
+<script id="wlPrefillJs">
+/* isi otomatis nama & No HP saat No Induk diketik / data sinkron masuk */
+(function(){
+ var nik = document.getElementById('wlNik'), nm = document.getElementById('wlName'), ph = document.getElementById('wlPhone'), t = null;
+ if(!nik) return;
+ function run(){ try{ wlPrefill(); }catch(e){} }
+ function soon(){ clearTimeout(t); t = setTimeout(run, 250); }
+ ['input','change','blur'].forEach(function(ev){ nik.addEventListener(ev, soon); });
+ [nm, ph].forEach(function(el){ if(el) el.addEventListener('input', function(){ el.dataset.auto = ''; }); });
+ document.addEventListener('sc-sync', function(){ if(nik.value.trim()) run(); });
+})();
 </script>
 </body>
 </html>
