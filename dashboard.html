@@ -1532,7 +1532,8 @@ html[data-theme="dark"] .brand-name span{color:var(--muted)!important}
       <select id="bxCompany" aria-label="Perusahaan"></select>
       <input id="bxLoc" placeholder="Lokasi (mis. Workshop)" aria-label="Lokasi">
       <input id="bxInt" type="number" min="1" placeholder="Interval inspeksi (hari)" aria-label="Interval inspeksi">
-      <button type="button" class="btn primary" onclick="addBox()">+ Tambah Kotak</button>
+      <button type="button" class="btn primary" id="bxSave" onclick="addBox()">+ Tambah Kotak</button>
+      <button type="button" class="btn" id="bxCancel" onclick="bxCancelEdit()" hidden>Batal</button>
       
      </div>
      <div id="p3Boxes"></div>
@@ -3962,12 +3963,43 @@ if($("rDate"))$("rDate").addEventListener("change", updateRefillSignPreview);
 function getBoxes(){ try{ const a = JSON.parse(localStorage.getItem("sc_boxes") || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
 function setBoxes(arr){ localStorage.setItem("sc_boxes", JSON.stringify(arr)); }
 
+function bxCancelEdit(){
+ window.__bxEditId = null;
+ ["bxName", "bxLoc", "bxInt"].forEach(i => { if($(i)) $(i).value = ""; });
+ if($("bxSave")) $("bxSave").textContent = "+ Tambah Kotak";
+ if($("bxCancel")) $("bxCancel").hidden = true;
+}
+
+function editBox(id){
+ const b = getBoxes().find(x => x.id === id); if(!b) return;
+ window.__bxEditId = id;
+ if($("bxCompany") && !$("bxCompany").options.length) renderPhase3();
+ $("bxName").value = b.name || ""; $("bxLoc").value = b.loc || ""; $("bxInt").value = b.interval || "";
+ if(b.company) $("bxCompany").value = b.company;
+ $("bxSave").textContent = "Simpan Perubahan"; $("bxCancel").hidden = false;
+ try{ $("bxName").scrollIntoView({behavior:"smooth", block:"center"}); $("bxName").focus(); }catch(e){}
+}
+
 function addBox(){
  const name = $("bxName").value.trim(), loc = $("bxLoc").value.trim();
  if(!name || !loc){ alert("Mohon isi nama kotak dan lokasi."); return; }
+ const arr = getBoxes(), company = $("bxCompany").value;
+ if(window.__bxEditId){
+  const i = arr.findIndex(b => b.id === window.__bxEditId);
+  if(i > -1){
+   const old = arr[i], interval = Number($("bxInt").value) || old.interval || APP_CONFIG.inspectionIntervalDays;
+   if((old.loc !== loc || old.company !== company) && confirm("Lokasi/perusahaan kotak berubah. Perbarui juga record inspeksi lama dari \"" + old.loc + "\" agar riwayat inspeksinya tetap terhubung ke kotak ini?")){
+    const key = x => String(x || "").trim().toLowerCase();
+    const recs = getInspectionRecords().map(r => key(r.location) === key(old.loc) && (!r.company || r.company === old.company) ? Object.assign({}, r, {location:loc, company}) : r);
+    localStorage.setItem("p3k_insp_records", JSON.stringify(recs));
+   }
+   arr[i] = Object.assign({}, old, {name, loc, company, interval});
+   setBoxes(arr); bxCancelEdit(); renderPhase3(); showToast("Kotak P3K diperbarui."); return;
+  }
+  bxCancelEdit();
+ }
  const interval = Number($("bxInt").value) || APP_CONFIG.inspectionIntervalDays;
- const arr = getBoxes();
- arr.unshift({id:"BOX-" + Date.now(), name, loc, company:$("bxCompany").value, interval});
+ arr.unshift({id:"BOX-" + Date.now(), name, loc, company, interval});
  setBoxes(arr); $("bxName").value = ""; $("bxLoc").value = ""; $("bxInt").value = "";
  renderPhase3(); showToast("Kotak P3K ditambahkan.");
 }
@@ -4033,7 +4065,7 @@ function renderPhase3(){
  const boxes = getBoxes();
  $("p3Boxes").innerHTML = boxes.length ? boxes.map(b => {
   const st = boxStatus(b);
-  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="printBoxQR(\'' + b.id + '\')">Cetak QR</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + b.id + '\')">Hapus</button></div></div>';
+  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="editBox(\'' + b.id + '\')">Edit</button> <button type="button" class="btn sm" onclick="printBoxQR(\'' + b.id + '\')">Cetak QR</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + b.id + '\')">Hapus</button></div></div>';
  }).join("") : '<div style="color:var(--muted);font-size:13px">Belum ada kotak. Tambahkan kotak P3K lalu cetak QR untuk ditempel pada kotak.</div>';
 
  const rem = [];
@@ -5788,51 +5820,89 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
 @media print{body{background:#fff!important;color:#000!important}}
 </style>
 <script id="mk2Js">
-/* Beranda dashboard gaya gelap (mengikuti gambar referensi): dipanggil dari homeHTML & drawTrend */
+/* Beranda dashboard gelap: filter terpadu (bulanan/tahunan/PT), kartu kotak P3K, efek statistik, tren 1/3/12 bulan */
 (function(){
  var $=function(i){return document.getElementById(i)};
- function curKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+ var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function pad(n){return String(n).padStart(2,'0')}
+ function curKey(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)}
  function mon(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})}
+ var F=window.__mkF=window.__mkF||{mode:'month',month:curKey(),year:String(new Date().getFullYear()),pt:'',tr:'1'};
+ function plabel(){return F.mode==='year'?'Tahun '+F.year:mon(F.month)}
+ function dstr(r){return String(r.date||r.createdAt||r.tanggal||'')}
+ function inP(r){var s=dstr(r);return F.mode==='year'?s.slice(0,4)===F.year:s.slice(0,7)===F.month}
+ function ptOK(r){return !F.pt||r.company===F.pt}
+ function anchor(){if(F.mode==='month')return F.month;return F.year===String(new Date().getFullYear())?curKey():F.year+'-12'}
+ function applyFilter(){window.__mkMonth=(F.mode==='month'&&F.month!==curKey())?F.month:'';try{window.renderDashboard()}catch(e){}}
  function medal(){return '<svg class="mk2-medal" viewBox="0 0 64 76" aria-hidden="true"><path class="a" d="M14 42 4 71l14-4 8 10 10-27zM50 42l10 29-14-4-8 10-10-27z"/><circle class="a" cx="32" cy="28" r="24"/><circle cx="32" cy="28" r="16" fill="#141414"/><path class="a" d="M32 17.5l3.4 6.9 7.6 1.1-5.5 5.4 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6-5.5-5.4 7.6-1.1z"/></svg>'}
+ function num(v,dec){return '<b data-count="'+v+'"'+(dec?' data-dec="'+dec+'"':'')+'>'+(dec?Number(v).toFixed(dec):v)+'</b>'}
+
+ /* ---------- bar atas + filter terpadu ---------- */
+ function syncPanel(){
+  var m=$('mkFMonth'),y=$('mkFYear'),p=$('mkFPT');if(!m)return;
+  m.value=F.month;y.value=F.year;p.value=F.pt;
+  [].forEach.call(document.querySelectorAll('#mkFPanel .mk3-seg button'),function(b){b.classList.toggle('on',b.dataset.m===F.mode)});
+  $('mkFRM').hidden=F.mode!=='month';$('mkFRY').hidden=F.mode!=='year';
+ }
  function ensureTop(){
   var st=$('mkStats'),t=$('mkTop'),u=null;try{u=getCurrentUser()}catch(e){}
   if(!t&&st){
    t=document.createElement('div');t.id='mkTop';t.className='no-print';
-   var opts='',d=new Date(),i,x,k;
-   for(i=0;i<6;i++){x=new Date(d.getFullYear(),d.getMonth()-i,1);k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');opts+='<option value="'+k+'">'+(i?mon(k):'Bulan ini')+'</option>'}
+   var i,x,k,mo='',yo='',po='<option value="">Semua PT</option>',d=new Date();
+   for(i=0;i<12;i++){x=new Date(d.getFullYear(),d.getMonth()-i,1);k=x.getFullYear()+'-'+pad(x.getMonth()+1);mo+='<option value="'+k+'">'+mon(k)+'</option>'}
+   for(i=0;i<5;i++)yo+='<option value="'+(d.getFullYear()-i)+'">'+(d.getFullYear()-i)+'</option>';
+   try{Object.values(COMPANY_PROFILES).forEach(function(c){po+='<option value="'+c.code+'">'+c.code+'</option>'})}catch(e){}
    t.innerHTML='<div class="mk2-bar"><label class="mk2-search"><span aria-hidden="true">&#128269;</span><input id="mkSearch" type="search" placeholder="Cari menu: wellness, fatigue, inspeksi, isi ulang…" autocomplete="off"></label><span class="mk2-sp"></span><button type="button" id="mkBell" class="mk2-ic" title="Perlu tindak lanjut" aria-label="Perlu tindak lanjut">&#128276;<i id="mkBellN"></i></button><button type="button" id="mkMail" class="mk2-ic" title="Impor data" aria-label="Impor data">&#9993;</button><button type="button" id="mkOut" class="mk2-ic" title="Keluar" aria-label="Keluar">&#9211;</button><div class="mk2-hi"><small>Halo!</small><b id="mkHiName"></b></div></div>'+
-    '<div class="mk2-hero"><div><h2>Occupational Health</h2><p>Pengelolaan Data Satu Pintu</p></div><div class="mk2-flt"><span class="mk2-sel"><select id="mkMonthSel" aria-label="Bulan">'+opts+'</select></span><button type="button" id="mkFilterBtn" class="mk2-fb"><i><svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 5h18l-7 8v6l-4 2v-8z" fill="currentColor"/></svg></i>Filter</button></div></div>';
+    '<div class="mk2-hero"><div><h2>Occupational Health</h2><p>Pengelolaan Data Satu Pintu</p></div><div class="mk2-flt"><button type="button" id="mkFChip" class="mk3-chip"></button><button type="button" id="mkFilterBtn" class="mk2-fb" aria-expanded="false"><i><svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 5h18l-7 8v6l-4 2v-8z" fill="currentColor"/></svg></i>Filter</button>'+
+    '<div id="mkFPanel" class="mk3-fp" hidden><div class="mk3-fh">Filter dashboard</div>'+
+    '<div class="mk3-fr"><label>Periode</label><div class="mk3-seg"><button type="button" data-m="month">Bulanan</button><button type="button" data-m="year">Tahunan</button></div></div>'+
+    '<div class="mk3-fr" id="mkFRM"><label for="mkFMonth">Bulan</label><select id="mkFMonth">'+mo+'</select></div>'+
+    '<div class="mk3-fr" id="mkFRY"><label for="mkFYear">Tahun</label><select id="mkFYear">'+yo+'</select></div>'+
+    '<div class="mk3-fr"><label for="mkFPT">Perusahaan (PT)</label><select id="mkFPT">'+po+'</select><small>PT berlaku untuk P3K dan Fatigue. Wellness hanya per bulan atau tahun, tanpa filter PT.</small></div>'+
+    '<div class="mk3-fa"><button type="button" id="mkFReset">Reset</button><button type="button" id="mkFApply" class="go">Terapkan</button></div></div></div></div>';
    st.insertAdjacentElement('beforebegin',t);
-   var apply=function(){var v=$('mkMonthSel').value;window.__mkMonth=(v===curKey())?'':v;try{window.renderDashboard()}catch(e){}};
-   $('mkMonthSel').addEventListener('change',apply);$('mkFilterBtn').addEventListener('click',apply);
+   var panel=$('mkFPanel'),tog=function(open){panel.hidden=!open;$('mkFilterBtn').setAttribute('aria-expanded',open?'true':'false');if(open)syncPanel()};
+   $('mkFilterBtn').addEventListener('click',function(){tog(panel.hidden)});$('mkFChip').addEventListener('click',function(){tog(panel.hidden)});
+   panel.addEventListener('click',function(e){var b=e.target.closest('.mk3-seg button');if(!b)return;F.mode=b.dataset.m;syncPanel()});
+   $('mkFApply').addEventListener('click',function(){F.month=$('mkFMonth').value||curKey();F.year=$('mkFYear').value;F.pt=$('mkFPT').value;tog(false);applyFilter()});
+   $('mkFReset').addEventListener('click',function(){F.mode='month';F.month=curKey();F.year=String(new Date().getFullYear());F.pt='';tog(false);applyFilter()});
+   document.addEventListener('click',function(e){if(!panel.hidden&&!e.target.closest('.mk2-flt'))tog(false)});
+   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!panel.hidden)tog(false)});
    $('mkSearch').addEventListener('keydown',function(e){
     if(e.key!=='Enter')return;var q=this.value.trim().toLowerCase();if(!q)return;
     var b=[].find.call(document.querySelectorAll('.sc-menu .sc-card'),function(x){return x.textContent.toLowerCase().indexOf(q)>-1});
     if(b){b.click();this.value=''}else{try{showToast('Menu "'+q+'" tidak ditemukan',true)}catch(er){}}});
    $('mkBell').addEventListener('click',function(){var r=document.querySelector('.hc-rm');if(r)r.scrollIntoView({behavior:'smooth',block:'center'})});
-   $('mkMail').addEventListener('click',function(){var b=document.querySelector('#mkSide [data-sec="impor"]');if(b)b.click()});
+   $('mkMail').addEventListener('click',function(){var b=document.querySelector('.sc-menu [data-sec="impor"]');if(b)b.click()});
    $('mkOut').addEventListener('click',function(){var o=document.querySelector('.app-bar .pill');if(o)o.click()});
   }
   var mn=document.querySelector('.sc-menu');if(mn&&mn.parentNode!==document.body)document.body.appendChild(mn);
   var ci=document.querySelector('.sc-menu [data-sec="inspeksi"]');if(ci){var cb=ci.querySelector('b'),cs=ci.querySelector('span');if(cb)cb.textContent='Record Kotak P3K';if(cs)cs.textContent='Inspeksi, isi ulang, dan penggunaan'}
-  var hn=$('mkHiName');if(hn)hn.textContent=u?(u.name||u.username||'Pengguna'):'Pengguna';
-  var sel=$('mkMonthSel');if(sel)sel.value=window.__mkMonth||curKey();
   [].forEach.call(document.querySelectorAll('.sc-menu .sc-card'),function(c){var q=c.querySelector('b');if(q)c.title=q.textContent});
-  [].forEach.call(document.querySelectorAll('#mkSide .mk-sb-item'),function(b){b.title=b.textContent.trim().split(/\s+/).slice(1).join(' ')||b.textContent.trim()});
+  var hn=$('mkHiName');if(hn)hn.textContent=u?(u.name||u.username||'Pengguna'):'Pengguna';
+  var ch=$('mkFChip');if(ch)ch.textContent=plabel()+' \u00B7 '+(F.pt||'Semua PT');
  }
+ var idx=0;
  function card(cls,t,sub,go,sec,right,body){
-  return '<section class="mk-hc '+cls+'"><div class="mk2-ch"><div><h3>'+t+'</h3><p>'+sub+'</p></div>'+(right&&right.indexOf('mk2-pt')<0?right:'')+(go?'<button type="button" class="mk2-go" data-go="'+go+'" data-sec="'+sec+'" aria-label="Buka '+t+'">&#8599;</button>':'')+'</div>'+(right&&right.indexOf('mk2-pt')>-1?'<div class="mk2-ctl">'+right+'</div>':'')+body+'</section>';
+  return '<section class="mk-hc '+cls+'" style="--i:'+(idx++)+'"><div class="mk2-ch"><div><h3>'+t+'</h3><p>'+sub+'</p></div>'+(right||'')+(go?'<button type="button" class="mk2-go" data-go="'+go+'" data-sec="'+sec+'" aria-label="Buka '+t+'">&#8599;</button>':'')+'</div>'+body+'</section>';
  }
  function bars(items){
   var mx=1;items.forEach(function(b){if(b[1]>mx)mx=b[1]});mx=mx<=4?4:Math.ceil(mx/4)*4;
-  var y='',c='',i;
-  for(i=0;i<=4;i++)y+='<span>'+Math.round(mx*(4-i)/4)+'</span>';
-  items.forEach(function(b,j){c+='<div class="mk2-bc"><div class="mk2-bw"><i class="mk2-b'+(j%2?'':' on')+'" style="height:'+Math.max(3,b[1]/mx*100)+'%" title="'+b[0]+': '+b[1]+'"></i></div><span class="mk2-bl">'+b[0]+'</span></div>'});
+  var y='',c='',i;for(i=0;i<=4;i++)y+='<span>'+Math.round(mx*(4-i)/4)+'</span>';
+  items.forEach(function(b,j){c+='<div class="mk2-bc"><div class="mk2-bw"><i class="mk2-b'+(j%2?'':' on')+'" style="height:'+Math.max(3,b[1]/mx*100)+'%;--d:'+(j*90)+'ms" title="'+b[0]+': '+b[1]+'"></i></div><span class="mk2-bl">'+b[0]+'</span></div>'});
   return '<div class="mk2-plot"><div class="mk2-y">'+y+'</div><div class="mk2-grid"></div><div class="mk2-cols">'+c+'</div></div>';
  }
  function gauge(p){
-  var deg=-90+p*1.8;
-  return '<svg class="mk2-gauge" viewBox="0 0 180 100" aria-label="Fit '+p+'%"><path d="M15 90A75 75 0 0 1 165 90" fill="none" stroke="#262626" stroke-width="28" pathLength="100"/><path class="pg" d="M15 90A75 75 0 0 1 165 90" fill="none" stroke-width="28" pathLength="100" stroke-dasharray="'+p+' 100" opacity=".35"/><g transform="rotate('+deg+' 90 90)"><path class="nd" d="M87.5 92 90 22l2.5 70z"/></g><circle cx="90" cy="90" r="5" class="nd"/></svg>';
+  return '<svg class="mk2-gauge" viewBox="0 0 180 100" aria-label="Fit '+p+'%"><path d="M15 90A75 75 0 0 1 165 90" fill="none" stroke="#262626" stroke-width="28" pathLength="100"/><path class="pg" d="M15 90A75 75 0 0 1 165 90" fill="none" stroke-width="28" pathLength="100" stroke-dasharray="'+p+' 100" opacity=".35"/><g class="nd-g" style="--deg:'+(-90+p*1.8)+'deg"><path class="nd" d="M87.5 92 90 22l2.5 70z"/></g><circle cx="90" cy="90" r="5" class="nd"/></svg>';
+ }
+ /* wellness tahunan: akumulasi tiap bulan (tanpa filter PT) */
+ function wlYear(y){
+  var regs=getWellnessRegs(),recs=getWellnessRecords(),mp={},rs={},dp={},m,n=0,km=0;
+  for(m=1;m<=12;m++){var A=wlAggregate(y+'-'+pad(m),'',recs,regs);
+   A.regs.forEach(function(g){rs[g.company+'|'+g.nikKey]=1;if(g.dept)dp[g.dept]=1});
+   A.people.forEach(function(p){var q=mp[p.key];if(!q){q=mp[p.key]=Object.assign({},p,{km:0,min:0,n:0})}q.km+=p.km;q.min+=p.min;q.n+=p.n;if(p.cat)q.cat=p.cat})}
+  var people=Object.keys(mp).map(function(k){var p=mp[k];p.km=Math.round(p.km*100)/100;n+=p.n;km+=p.km;return p}).sort(function(a,b){return b.km-a.km||a.min-b.min});
+  return {people:people,reg:Object.keys(rs).length,n:n,km:km,nd:Object.keys(dp).length};
  }
  /* sub-tab: Record Inspeksi + Permintaan Isi Ulang + Penggunaan digabung jadi satu menu */
  (function(){
@@ -5849,56 +5919,76 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
   }).observe(h3,{childList:true,characterData:true,subtree:true});
   sub.addEventListener('click',function(e){var q=e.target.closest('button[data-t]');if(!q)return;var c=document.querySelector('.sc-menu [data-sec="'+q.dataset.t+'"]');if(c)c.click()});
  })();
- /* filter PT per kegiatan (kecuali wellness) */
- window.__mkPT=window.__mkPT||{};
- document.addEventListener('change',function(e){var t=e.target;if(t&&t.matches&&t.matches('select[data-pt]')){window.__mkPT[t.dataset.pt]=t.value;try{window.renderDashboard()}catch(er){}}});
+ /* tab tren + sorotan kursor pada kartu */
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-tr]');if(b){F.tr=b.dataset.tr;try{window.renderDashboard()}catch(er){}}});
+ document.addEventListener('pointermove',function(e){var c=e.target.closest&&e.target.closest('.mk-hc');if(c){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')}},{passive:true});
+
  window.__mkHome2=function(o,h){
-  ensureTop();
-  var esc=h.esc,P=o.P,rest=Math.max(0,o.reg-P.length),cur=o.m===curKey(),PT=window.__mkPT||{};
-  var regs=(o.A&&o.A.regs)||[],dp={},nd;regs.forEach(function(r){if(r.dept)dp[r.dept]=1});nd=Object.keys(dp).length;
-  function ptSel(k){var c=PT[k]||'',ops='<option value="">Semua PT</option>';Object.values(COMPANY_PROFILES).forEach(function(q){ops+='<option value="'+esc(q.code)+'"'+(q.code===c?' selected':'')+'>'+esc(q.code)+'</option>'});return '<span class="mk2-pt"><select data-pt="'+k+'" aria-label="Filter PT">'+ops+'</select></span>'}
-  function byPT(L,k){var c=PT[k]||'';return c?L.filter(function(r){return r.company===c}):L}
+  idx=0;ensureTop();
+  var esc=h.esc,pl=plabel(),ptl=F.pt?' \u2022 '+esc(F.pt):'',cur=F.mode==='month'&&F.month===curKey(),rest=Math.max(0,o.reg-o.P.length);
+  /* Wellness: hanya bulanan/tahunan, tanpa PT */
+  var W;if(F.mode==='year')W=wlYear(F.year);else{var rg=(o.A&&o.A.regs)||[],dp={};rg.forEach(function(r){if(r.dept)dp[r.dept]=1});W={people:o.P,reg:o.reg,n:o.n,km:o.km,nd:Object.keys(dp).length}}
   function ld(label,p){return '<li'+(p?'':' class="z"')+'><span class="k">'+esc(label)+'</span><b class="n" title="'+(p?esc(p.name):'')+'">'+(p?esc(p.name):'Belum ada')+'</b><em>'+(p?p.km+' km':'-')+'</em></li>'}
-  var rows='';
-  WELLNESS_CATEGORIES.forEach(function(c){rows+=ld(c.label,P.find(function(p){return p.cat&&p.cat.id===c.id&&p.km>0}))});
-  var tl=wlTopList(P);for(var i=0;i<2;i++)rows+=ld('Peringkat teratas '+(i+1),tl[i]);
-  var wlBody='<div class="mk2-sts"><div class="mk2-st"><b>'+o.reg+'</b><span>Peserta Pendaftar</span></div><div class="mk2-st"><b>'+P.length+'</b><span>Sudah Melapor</span></div><div class="mk2-st"><b>'+o.n+'</b><span>Laporan</span></div><div class="mk2-st"><b>'+o.km.toFixed(1)+'</b><span>Km</span></div><div class="mk2-st"><b>'+nd+'</b><span>Departemen</span></div></div>'+
-   '<div class="mk2-ldh">'+medal()+'<div><h4>'+(cur?'Pemimpin Sementara':'Pemenang')+' Wellness</h4><p>'+esc(h.wlMonthLabel(o.m))+(cur?' \u2022 diumumkan setelah akhir bulan':'')+'</p></div></div><ul class="mk2-ld">'+rows+'</ul>';
-  var out=card('hc-wl','Wellness Program','Bulan '+esc(h.wlMonthLabel(o.m)),'wellness','wellness','',wlBody);
-  out+=card('hc-tr','Tren 6 Bulan','Jumlah record per bulan','','','<div class="mk2-big"><b id="mkTrendNum">0</b><span>record bulan ini</span></div>','<div class="mk2-tc" id="mkTrend"></div>');
-  /* P3K (filter PT) */
-  var pI=byPT(o.I,'ins'),pR=byPT(o.R,'ins'),pU=byPT(o.U,'ins'),v=0,x=0,na=0,pend=pR.filter(function(r){return !r.approvedAt}).length,it,tot,tt,sub;
-  pI.forEach(function(r){var q=r.summary||{};v+=Number(q.v||0);x+=Number(q.x||0);na+=Number(q.na||0)});
-  if(o.md){tt='Isi Ulang P3K';sub='Persetujuan permintaan';tot=pR.length;it=[['Permintaan',pR.length],['Menunggu',pend],['Disetujui',Math.max(0,pR.length-pend)]]}
-  else{tt='Ringkasan Inspeksi';sub='Hasil inspeksi kotak P3K';tot=pI.length;it=[['Baik',v],['Rusak',x],['N/A',na],['Isi ulang',pR.length]]}
-  out+=card('hc-ins',tt,sub,'p3k',o.md?'isiulang':'inspeksi',ptSel('ins')+'<div class="mk2-big"><span>Total</span><b>'+tot+'</b></div>',bars(it));
-  /* Fatigue (filter PT) */
-  var FL=byPT(o.FL,'ft'),fit=0,un=0,inc=0,ns=0,today=wlToday();
-  FL.forEach(function(r){var e=evaluateFatigueStatus(r);if(e.criteria==='FIT')fit++;else if(e.criteria==='UNFIT')un++;if(!e.isComplete)inc++;if(!(r.sigObs1||r.sigKnown))ns++});
-  var T=FL.length,pct=T?Math.round(fit/T*100):0;
+  var rows='';WELLNESS_CATEGORIES.forEach(function(c){rows+=ld(c.label,W.people.find(function(p){return p.cat&&p.cat.id===c.id&&p.km>0}))});
+  var tl=wlTopList(W.people);for(var i=0;i<2;i++)rows+=ld('Peringkat teratas '+(i+1),tl[i]);
+  var ttl=F.mode==='year'?'Klasemen Tahun '+F.year:(cur?'Pemimpin Sementara':'Pemenang')+' Wellness';
+  var wlBody='<div class="mk2-sts"><div class="mk2-st">'+num(W.reg)+'<span>Peserta Pendaftar</span></div><div class="mk2-st">'+num(W.people.length)+'<span>Sudah Melapor</span></div><div class="mk2-st">'+num(W.n)+'<span>Laporan</span></div><div class="mk2-st">'+num(Math.round(W.km*10)/10,1)+'<span>Km</span></div><div class="mk2-st">'+num(W.nd)+'<span>Departemen</span></div></div>'+
+   '<div class="mk2-ldh">'+medal()+'<div><h4>'+ttl+'</h4><p>'+esc(pl)+(F.mode==='year'?' \u2022 akumulasi seluruh bulan':(cur?' \u2022 diumumkan setelah akhir bulan':''))+'</p></div></div><ul class="mk2-ld">'+rows+'</ul>';
+  var out=card('hc-wl','Wellness Program',esc(pl)+' \u2022 tanpa filter PT','wellness','wellness','',wlBody);
+  out+=card('hc-tr','Tren Aktivitas','<span id="mkTrendSub">&nbsp;</span>','','','<div class="mk2-big"><b id="mkTrendNum">0</b><span>record</span></div>','<div class="mk3-tabs" role="tablist">'+[['1','1 Bulan'],['3','3 Bulan'],['12','Tahunan']].map(function(t){return '<button type="button" role="tab" data-tr="'+t[0]+'" class="'+(F.tr===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div class="mk2-tc" id="mkTrend"></div>');
+  /* P3K: total kotak, sudah dan belum diinspeksi (filter periode + PT) */
+  var tt,sb,body2;
+  if(o.md){
+   var R=o.R.filter(function(r){return inP(r)&&ptOK(r)}),pend=R.filter(function(r){return !r.approvedAt}).length;
+   tt='Isi Ulang P3K';sb=esc(pl)+ptl;body2=bars([['Permintaan',R.length],['Menunggu',pend],['Disetujui',Math.max(0,R.length-pend)]]);
+   out+=card('hc-ins',tt,sb,'p3k','isiulang','<div class="mk2-big"><span>Total</span><b>'+R.length+'</b></div>',body2);
+  }else{
+   var key=function(q){return String(q||'').trim().toLowerCase()},boxes=getBoxes().filter(function(b){return !F.pt||b.company===F.pt}),ir=getInspectionRecords().filter(inP),done=[],todo=[];
+   boxes.forEach(function(b){(ir.some(function(r){return key(r.location)===key(b.loc)&&(!r.company||r.company===b.company)})?done:todo).push(b)});
+   var T=boxes.length,pc=T?Math.round(done.length/T*100):0;
+   body2='<div class="mk2-sts mk3-ins"><div class="mk2-st">'+num(T)+'<span>Total Kotak</span></div><div class="mk2-st">'+num(done.length)+'<span>Sudah Diinspeksi</span></div><div class="mk2-st mk3-bad">'+num(todo.length)+'<span>Belum Diinspeksi</span></div></div>'+
+    '<div class="mk3-pb" role="progressbar" aria-valuenow="'+pc+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pc+'%"></i></div><div class="mk3-pl">'+pc+'% kotak sudah diinspeksi \u2022 '+esc(pl)+'</div>'+
+    (T?'<div class="mk-cap">Belum diinspeksi</div><ul class="mk3-todo">'+(todo.length?todo.slice(0,6).map(function(b){return '<li><b>'+esc(b.name)+'</b><span>'+esc(b.loc)+' \u2022 '+esc(b.company)+'</span></li>'}).join('')+(todo.length>6?'<li class="more">+'+(todo.length-6)+' kotak lainnya</li>':''):'<li class="ok">Semua kotak sudah diinspeksi \u2713</li>')+'</ul>':'<div class="mk-empty">Belum ada kotak. Tambahkan di Master Kotak &amp; QR Code.</div>');
+   out+=card('hc-ins','Kotak P3K','Status inspeksi \u2022 '+esc(pl)+ptl,'p3k','inspeksi','',body2);
+  }
+  /* Fatigue (filter periode + PT) */
+  var FL=o.FL.filter(function(r){return inP(r)&&ptOK(r)}),fit=0,un=0,inc=0,ns=0;
+  FL.forEach(function(r){var e;try{e=evaluateFatigueStatus(r)}catch(x){return}if(e.criteria==='FIT')fit++;else if(e.criteria==='UNFIT')un++;if(!e.isComplete)inc++;if(!(r.sigObs1||r.sigKnown))ns++});
+  var TF=FL.length,pct=TF?Math.round(fit/TF*100):0;
   var lg=[['Fit',fit,h.COL.g],['Unfit',un,h.COL.r],['Perlu dilengkapi',inc,h.COL.o],['Belum TTD',ns,h.COL.n]];
-  out+=card('hc-ft','Fatigue Risk Assessment','Seluruh riwayat asesmen','fatigue','fatigue',ptSel('ft'),gauge(pct)+'<div class="mk2-big mk2-ftn"><b>'+T+'</b><span>asesmen &bull; '+pct+'% fit</span></div><ul class="mk2-lgd">'+lg.map(function(r){return '<li><i style="background:'+r[2]+'"></i><span>'+r[0]+'</span><b>('+r[1]+')</b></li>'}).join('')+'</ul>');
+  out+=card('hc-ft','Fatigue Risk Assessment',esc(pl)+ptl,'fatigue','fatigue','',gauge(pct)+'<div class="mk2-big mk2-ftn">'+num(TF)+'<span>asesmen &bull; '+pct+'% fit</span></div><ul class="mk2-lgd">'+lg.map(function(r){return '<li><i style="background:'+r[2]+'"></i><span>'+r[0]+'</span><b>('+r[1]+')</b></li>'}).join('')+'</ul>');
   var rem=[['Asesmen unfit',o.un,h.COL.r,'fatigue','fatigue',1],['Asesmen perlu dilengkapi',o.inc,h.COL.o,'fatigue','fatigue',1],['Isi ulang menunggu persetujuan',o.pend,h.COL.o,'p3k','isiulang',1],['Item kotak rusak (X)',o.x,h.COL.r,'p3k','inspeksi',0],['Peserta belum melapor',rest,h.COL.b,'wellness','wellness',1]].filter(function(r){return r[1]>0&&(!o.md||r[5])});
   var bn=$('mkBellN');if(bn){bn.textContent=rem.length?rem.length:'';bn.style.display=rem.length?'':'none'}
   out+=card('hc-rm','Perlu Tindak Lanjut','Klik untuk membuka','','','','<div class="mk2-rem">'+(rem.length?rem.map(function(r){return '<button type="button" class="mk2-chip" data-go="'+r[3]+'" data-sec="'+r[4]+'"><i style="background:'+r[2]+'"></i>'+r[0]+'<b>'+r[1]+'</b></button>'}).join(''):'<span class="mk-empty">Semua beres, tidak ada tindak lanjut &#10003;</span>')+'</div>');
   return out;
  };
+ function countUp(){
+  [].forEach.call(document.querySelectorAll('#mkStats [data-count]'),function(el){
+   var to=parseFloat(el.dataset.count),dec=+el.dataset.dec||0;if(!isFinite(to))return;
+   if(reduce){el.textContent=to.toFixed(dec);return}
+   var t0=performance.now();(function f(t){var k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);el.textContent=(to*e).toFixed(dec);if(k<1)requestAnimationFrame(f)})(t0);
+  });
+ }
  window.__mkDraw2=function(o){
-  var el=$('mkTrend');if(!el)return;
-  var keys=[],labels=[],d=new Date(),i,x;
-  for(i=5;i>=0;i--){x=new Date(d.getFullYear(),d.getMonth()-i,1);keys.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));labels.push(x.toLocaleDateString('id-ID',{month:'short'}))}
-  var all=[o.FL,o.I,o.U,o.R,getWellnessRecords()];
-  var v=keys.map(function(k){return all.reduce(function(a,L){return a+L.filter(function(r){return String(r.date||r.createdAt||r.tanggal||'').slice(0,7)===k}).length},0)});
-  var nn=$('mkTrendNum');if(nn)nn.textContent=v[5];
+  countUp();var el=$('mkTrend');if(!el)return;
+  var recs=[];[o.FL,o.I,o.U,o.R].forEach(function(L){(L||[]).forEach(function(r){if(ptOK(r)){var s=dstr(r).slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(s))recs.push(s)}})});
+  var A=anchor(),ay=+A.slice(0,4),am=+A.slice(5,7),labels=[],vals=[],i,sub,day=864e5;
+  if(F.tr==='1'){var dn=new Date(ay,am,0).getDate();for(i=1;i<=dn;i++){labels.push(String(i));vals.push(0)}recs.forEach(function(s){if(s.slice(0,7)===A)vals[+s.slice(8,10)-1]++});sub='Harian \u2022 '+mon(A)}
+  else if(F.tr==='3'){var st=new Date(ay,am-3,1),en=new Date(ay,am,0),nb=Math.ceil(((en-st)/day+1)/7);for(i=0;i<nb;i++){var dd=new Date(st.getTime()+i*7*day);labels.push(dd.getDate()+' '+dd.toLocaleDateString('id-ID',{month:'short'}));vals.push(0)}
+   recs.forEach(function(s){var d=new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));if(d>=st&&d<=en)vals[Math.min(nb-1,Math.floor(Math.round((d-st)/day)/7))]++});sub='Mingguan \u2022 3 bulan sampai '+mon(A)}
+  else{for(i=0;i<12;i++){labels.push(new Date(ay,i,1).toLocaleDateString('id-ID',{month:'short'}));vals.push(0)}recs.forEach(function(s){if(+s.slice(0,4)===ay)vals[+s.slice(5,7)-1]++});sub='Bulanan \u2022 Tahun '+ay}
+  sub+=(F.pt?' \u2022 '+F.pt:' \u2022 semua PT')+' \u2022 tanpa Wellness';
+  var tot=vals.reduce(function(a,b){return a+b},0),s1=$('mkTrendSub'),s2=$('mkTrendNum');if(s1)s1.textContent=sub;if(s2){s2.dataset.count=tot;s2.textContent=tot}
   var w=el.clientWidth,hh=el.clientHeight;if(w<120||hh<70)return;
-  var L=34,R=12,T=10,B=24,iw=w-L-R,ih=hh-T-B,mx=Math.max.apply(null,v.concat([1]));mx=mx<=4?4:Math.ceil(mx/4)*4;
-  var X=function(j){return L+j*iw/5},Y=function(q){return T+ih-q/mx*ih};
-  var s='<svg width="'+w+'" height="'+hh+'" class="mk2-line">',g,pts=v.map(function(q,j){return X(j)+','+Y(q)}).join(' ');
+  var L=34,R=12,T=10,B=24,iw=w-L-R,ih=hh-T-B,n=vals.length,mx=Math.max.apply(null,vals.concat([1]));mx=mx<=4?4:Math.ceil(mx/4)*4;
+  var X=function(j){return n>1?L+j*iw/(n-1):L+iw/2},Y=function(q){return T+ih-q/mx*ih},step=n>16?Math.ceil(n/8):1;
+  var s='<svg width="'+w+'" height="'+hh+'" class="mk2-line">',g,pts=vals.map(function(q,j){return X(j)+','+Y(q)}).join(' ');
   for(g=0;g<=4;g++){var yy=T+ih*g/4;s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+yy+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+Math.round(mx*(4-g)/4)+'</text>'}
-  labels.forEach(function(t,j){s+='<text x="'+X(j)+'" y="'+(hh-6)+'" text-anchor="middle">'+t+'</text>'});
-  s+='<polyline class="ln" points="'+pts+'" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-  v.forEach(function(q,j){s+='<circle class="dt" cx="'+X(j)+'" cy="'+Y(q)+'" r="3.5"><title>'+labels[j]+': '+q+'</title></circle>'});
+  labels.forEach(function(t,j){if(j%step===0||j===n-1)s+='<text x="'+X(j)+'" y="'+(hh-6)+'" text-anchor="middle">'+t+'</text>'});
+  s+='<polygon class="ar" points="'+X(0)+','+(T+ih)+' '+pts+' '+X(n-1)+','+(T+ih)+'"/><polyline class="ln" pathLength="1" points="'+pts+'" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  vals.forEach(function(q,j){s+='<circle class="dt" cx="'+X(j)+'" cy="'+Y(q)+'" r="'+(n>16?2.5:3.5)+'" style="--d:'+(300+j*(900/n))+'ms"><title>'+labels[j]+': '+q+'</title></circle>'});
   el.innerHTML=s+'</svg>';
+  if(s2&&!reduce)countUp();
  };
 })();
 </script>
@@ -7046,5 +7136,66 @@ body.mk-home .mk-hc{background:rgba(20,20,20,.94)!important;border:0!important;b
  document.addEventListener('sc-sync',function(){purge();try{if(typeof renderWellnessDashboard==='function'&&document.getElementById('wlDash'))renderWellnessDashboard()}catch(e){}});
 })();
 </script>
+<style id="mk3Css">
+/* ===== Filter terpadu ===== */
+.mk2-flt{position:relative}
+.mk3-chip{height:44px;padding:0 20px!important;border:0!important;border-radius:999px!important;background:#141414!important;color:rgba(255,255,255,.88)!important;font-size:.9rem;cursor:pointer;white-space:nowrap}
+.mk3-chip:hover{color:var(--sc-a1,#d7e881)!important}
+.mk3-fp{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,92vw);z-index:80;padding:18px;border:1px solid #2a2a2a;border-radius:24px;background:#151515;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:mk3Pop .22s ease both}
+.mk3-fp[hidden]{display:none}
+.mk3-fh{font-weight:600;color:#fff;margin-bottom:12px}
+.mk3-fr{margin-bottom:12px}.mk3-fr[hidden]{display:none}
+.mk3-fr label{display:block;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:6px}
+.mk3-fr small{display:block;margin-top:6px;font-size:.72rem;line-height:1.4;color:rgba(255,255,255,.5)}
+#mkFPanel select{width:100%;height:42px;padding:0 14px!important;border:1px solid #2a2a2a!important;border-radius:12px!important;background:#1c1c1c!important;color:#fff!important;font-size:.9rem}
+.mk3-seg{display:flex;gap:6px;background:#1c1c1c;border-radius:999px;padding:4px}
+.mk3-seg button{flex:1;height:36px;border:0!important;border-radius:999px!important;background:transparent!important;color:rgba(255,255,255,.8)!important;font-size:.85rem;cursor:pointer;transition:background .2s}
+.mk3-seg button.on{background:var(--sc-a1,#d7e881)!important;color:#0a0a0a!important;font-weight:600}
+.mk3-fa{display:flex;gap:10px;margin-top:14px}
+.mk3-fa button{flex:1;height:42px;border-radius:999px!important;border:1px solid #333!important;background:transparent!important;color:#fff!important;cursor:pointer}
+.mk3-fa .go{background:var(--sc-a1,#d7e881)!important;color:#0a0a0a!important;border-color:var(--sc-a1,#d7e881)!important;font-weight:600}
+/* ===== Kartu kotak P3K ===== */
+.mk3-ins{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.mk3-bad b{color:#ff8a7a!important}
+.mk3-pb{height:10px;border-radius:999px;background:#262626;overflow:hidden;margin:4px 0 8px}
+.mk3-pb i{display:block;height:100%;border-radius:999px;background:var(--sc-a1,#d7e881);transform-origin:left;animation:mk3Fill 1s cubic-bezier(.2,.8,.2,1) both .2s}
+.mk3-pl{font-size:.78rem;color:rgba(255,255,255,.6);margin-bottom:14px}
+.mk3-todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.mk3-todo li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #222;font-size:.84rem;color:#fff}
+.mk3-todo li span{color:rgba(255,255,255,.55);font-size:.76rem;text-align:right}
+.mk3-todo li.more,.mk3-todo li.ok{color:rgba(255,255,255,.6);border-bottom:0}.mk3-todo li.ok{color:var(--sc-a1,#d7e881)}
+/* ===== Tab tren ===== */
+.mk3-tabs{display:flex;gap:6px;margin:2px 0 10px}
+.mk3-tabs button{height:32px;padding:0 14px!important;border:1px solid #333!important;border-radius:999px!important;background:transparent!important;color:rgba(255,255,255,.8)!important;font-size:.78rem;cursor:pointer;transition:background .2s,color .2s}
+.mk3-tabs button:hover{border-color:var(--sc-a1,#d7e881)!important}
+.mk3-tabs button.on{background:var(--sc-a1,#d7e881)!important;border-color:var(--sc-a1,#d7e881)!important;color:#0a0a0a!important;font-weight:600}
+.hc-tr .mk2-ch p{font-size:.72rem}
+/* ===== Efek statistik ===== */
+@keyframes mk3Rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mk3Pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes mk3Grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mk3Fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes mk3Needle{from{transform:rotate(-90deg)}}
+@keyframes mk3Arc{from{stroke-dasharray:0 100}}
+@keyframes mk3Line{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes mk3Fade{from{opacity:0}to{opacity:1}}
+body.mk-home .mk-hc,html body:not(.ld-view).mk-auth .mk-hc{animation:mk3Rise .65s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*80ms);position:relative;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .35s;background-image:radial-gradient(380px circle at var(--mx,-999px) var(--my,-999px),rgba(215,232,129,.09),transparent 65%)!important}
+html body:not(.ld-view).mk-auth .mk-hc:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 1px rgba(215,232,129,.28)!important}
+.mk2-st{transition:transform .3s cubic-bezier(.2,.8,.2,1)}.mk2-st:hover{transform:translateY(-3px)}
+.mk2-st b{text-shadow:0 0 22px rgba(215,232,129,.28)}
+.mk2-b{transform-origin:bottom;animation:mk3Grow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+.mk2-bc:hover .mk2-b{filter:brightness(1.15)}
+.mk2-gauge .pg{animation:mk3Arc 1.1s ease both .2s}
+.nd-g{transform-box:view-box;transform-origin:90px 90px;transform:rotate(var(--deg,-90deg));animation:mk3Needle 1.2s cubic-bezier(.2,.8,.2,1) both .2s}
+.mk2-line .ln{stroke-dasharray:1;stroke-dashoffset:0;animation:mk3Line 1.2s ease both}
+.mk2-line .ar{fill:var(--sc-a1,#d7e881);opacity:.08;animation:mk3Fade 1.2s ease both}
+.mk2-line .dt{animation:mk3Fade .4s ease both;animation-delay:var(--d,0ms)}
+.mk2-line .dt:hover{r:6}
+.hc-wl .mk-hb .t i,.mk2-ld li{animation:mk3Fade .6s ease both}
+.mk2-ld li:nth-child(2){animation-delay:.08s}.mk2-ld li:nth-child(3){animation-delay:.16s}.mk2-ld li:nth-child(4){animation-delay:.24s}.mk2-ld li:nth-child(5){animation-delay:.32s}
+.mk2-lgd li{transition:transform .25s}.mk2-lgd li:hover{transform:translateX(4px)}
+.mk2-chip{transition:transform .25s,background .25s}.mk2-chip:hover{transform:translateY(-2px)}
+@media(prefers-reduced-motion:reduce){.mk-hc,.mk2-b,.mk2-line *,.mk2-gauge .pg,.nd-g,.mk3-pb i,.mk3-fp,.mk2-ld li{animation:none!important;transition:none!important}}
+</style>
 </body>
 </html>
