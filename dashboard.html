@@ -2449,6 +2449,7 @@ function getFormMeta(){
  return {
   company: ($("companySelect") ? $("companySelect").value : "PT TBP") || "PT TBP",
   location: $("loc").value.trim(),
+  boxId: window.__curBoxId || "",
   period: $("period").value.trim(),
   date: $("inspDate").value,
   inspector: $("inspector").value.trim(),
@@ -4036,7 +4037,8 @@ function printBoxQR(id){
 
 function lastInspectionFor(b){
  const key = x => String(x || "").trim().toLowerCase();
- return getInspectionRecords().filter(r => key(r.location) === key(b.loc) && (!r.company || r.company === b.company))
+ const nk = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+ return getInspectionRecords().filter(r => (r.boxId && r.boxId === b.id) || ((nk(r.location) === nk(b.loc) || nk(r.location) === nk(b.name)) && (!r.company || r.company === b.company)))
   .sort((a, c) => String(c.date || c.createdAt) > String(a.date || a.createdAt) ? 1 : -1)[0] || null;
 }
 
@@ -5127,6 +5129,7 @@ function applyBoxFromHash(){
  const q = new URLSearchParams(location.hash.replace(/^#/, ""));
  if(!q.get("box"))return;
  const name = q.get("n") || "", loc = q.get("l") || "", comp = q.get("c") || "";
+ window.__curBoxId = q.get("box") || "";
  ["uLoc", "loc", "rLocation"].forEach(id => { if($(id)) $(id).value = loc; });
  [["companySelect", "syncCompanyFormUI"], ["rCompany", "syncRefillCompanyUI"], ["uCompany", "syncUsageCompanyUI"]].forEach(([id, fn]) => {
   const el = $(id); if(el && [...el.options].some(o => o.value === comp)){ el.value = comp; if(typeof window[fn] === "function") window[fn](); }
@@ -6021,7 +6024,8 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
    out+=card('hc-ins',tt,sb,'p3k','isiulang','<div class="mk2-big"><span>Total</span><b>'+R.length+'</b></div>',body2);
   }else{
    var key=function(q){return String(q||'').trim().toLowerCase()},boxes=getBoxes().filter(function(b){return !F.pt||b.company===F.pt}),ir=getInspectionRecords().filter(inP),done=[],todo=[];
-   boxes.forEach(function(b){(ir.some(function(r){return key(r.location)===key(b.loc)&&(!r.company||r.company===b.company)})?done:todo).push(b)});
+   var nk=function(q){return String(q||'').toLowerCase().replace(/[^a-z0-9]/g,'')};
+   boxes.forEach(function(b){(ir.some(function(r){var rl=nk(r.location);return (r.boxId&&r.boxId===b.id)||((rl&&(rl===nk(b.loc)||rl===nk(b.name)))&&(!r.company||r.company===b.company))})?done:todo).push(b)});
    var T=boxes.length,pc=T?Math.round(done.length/T*100):0;
    body2='<div class="mk2-sts mk3-ins"><div class="mk2-st">'+num(T)+'<span>Total Kotak</span></div><div class="mk2-st">'+num(done.length)+'<span>Sudah Diinspeksi</span></div><div class="mk2-st mk3-bad">'+num(todo.length)+'<span>Belum Diinspeksi</span></div></div>'+
     '<div class="mk3-pb" role="progressbar" aria-valuenow="'+pc+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pc+'%"></i></div><div class="mk3-pl">'+pc+'% kotak sudah diinspeksi \u2022 '+esc(pl)+'</div>'+
