@@ -907,6 +907,17 @@ html[data-theme="dark"] .brand-name span{color:var(--muted)!important}
 @media(max-width:700px){header.site-header{width:calc(100% - 16px);margin-top:8px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+<style id="scBtnFix">
+/* Tombol kondisi inspeksi: warna selalu terlihat sebelum dan sesudah dipilih */
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn{min-height:36px;min-width:46px;padding:6px 10px;border-width:2px!important;font-weight:800!important;font-size:13px}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.v{background:rgba(34,197,94,.24)!important;border-color:#22c55e!important;color:#bbf7d0!important}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.x{background:rgba(239,68,68,.24)!important;border-color:#ef4444!important;color:#fecaca!important}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.na{background:rgba(148,163,184,.24)!important;border-color:#94a3b8!important;color:#e2e8f0!important}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.v.on{background:#16a34a!important;color:#fff!important;border-color:#bbf7d0!important;box-shadow:0 0 0 3px rgba(34,197,94,.45)}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.x.on{background:#dc2626!important;color:#fff!important;border-color:#fecaca!important;box-shadow:0 0 0 3px rgba(239,68,68,.45)}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.na.on{background:#64748b!important;color:#fff!important;border-color:#e2e8f0!important;box-shadow:0 0 0 3px rgba(148,163,184,.5)}
+html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.on::after{content:" \2713"}
+</style>
 </head>
 <body>
 <div id="ldBoot" class="no-print" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#ECEDE2" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 4.712"/><circle cx="12" cy="12" r="2.8" fill="#A3C074"/></svg><p>SafeCore Occupational Health</p></div>
@@ -4267,11 +4278,35 @@ async function saveWellness(){
 }
 
 /* ---------- Rekap & pemenang ---------- */
+/* ---------- Diskualifikasi: tidak melapor 3 hari berturut-turut ---------- */
+const WL_DQ_DAYS = 3, WL_DQ_FROM = "2026-12", WL_DQ_KEY = "p3k_wellness_dq";
+/* Tanggal pertama hari pelaporan mulai dihitung pada bulan peluncuran (laporan diumumkan mulai 7 Desember 2026). Bulan berikutnya: sehari setelah pendaftaran ditutup. */
+const WL_DQ_MULAI = "2026-12-07";
+const wlDqGet = () => wlGet(WL_DQ_KEY);
+const wlDayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+/* Hitung hari berturut-turut tanpa laporan. Pertandingan mulai sehari setelah pendaftaran ditutup (tanggal 6),
+   atau pada hari pendaftaran peserta bila mendaftar belakangan. Hanya hari yang sudah lewat yang dihitung. */
+function wlDqScan(month, g, dates){
+ const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1;
+ let start = new Date(y, m, WELLNESS_REG_CLOSE_DAY + 1);
+  const lim = new Date(WL_DQ_MULAI + "T00:00:00"); if(!isNaN(lim) && lim.getFullYear() === y && lim.getMonth() === m && lim > start) start = lim;
+ const cd = g.createdAt ? new Date(g.createdAt) : null;
+ if(cd && !isNaN(cd)){ const c = new Date(cd.getFullYear(), cd.getMonth(), cd.getDate()); if(c > start) start = c; }
+ const today = new Date(); today.setHours(0, 0, 0, 0);
+ const end = new Date(Math.min(today.getTime() - 864e5, new Date(y, m + 1, 0).getTime()));
+ let run = 0, from = null, hit = null;
+ for(const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)){
+  const k = wlDayKey(d);
+  if(dates.has(k)){ run = 0; from = null; }
+  else{ if(!run) from = k; run++; if(run >= WL_DQ_DAYS && !hit) hit = {from, to:k}; }
+ }
+ return {hit, streak:run};
+}
 function wlAggregate(month, company, allRecs, allRegs){
  const regs = allRegs.filter(g => g.month === month && (!company || g.company === company));
  const recs = allRecs.filter(r => String(r.date || "").slice(0, 7) === month && (!company || r.company === company));
  const regMap = new Map(regs.map(g => [g.company + "|" + g.nikKey, g])), useReg = regs.length > 0;
- const ref = new Date(Math.min(Date.now(), wlMonthEnd(month).getTime())), map = new Map(); let skipped = 0;
+ const ref = new Date(Math.min(Date.now(), wlMonthEnd(month).getTime())), map = new Map(), dateSets = new Map(); let skipped = 0;
  recs.slice().sort((a, b) => (a.date + a.createdAt) < (b.date + b.createdAt) ? -1 : 1).forEach(r => {
   const k = r.company + "|" + (r.nikKey || wlNorm(r.nik)), g = regMap.get(k);
   if(useReg && !g){ skipped++; return; }
@@ -4280,10 +4315,51 @@ function wlAggregate(month, company, allRecs, allRegs){
   if(!g && p.gender && (p.gender !== r.gender || p.dob !== r.dob)) p.conflict = true;
   Object.assign(p, {nik:src.nik, name:src.name, company:r.company, gender:src.gender, dob:src.dob});
   p.km += Number(r.distanceKm) || 0; p.min += Number(r.durationMin) || 0; p.n++;
+  let ds = dateSets.get(k); if(!ds){ ds = new Set(); dateSets.set(k, ds); } ds.add(String(r.date).slice(0, 10));
  });
- const people = [...map.values()].map(p => { p.age = wlAge(p.dob, ref); p.cat = wlCategory(p.gender, p.age); p.km = Math.round(p.km * 100) / 100; return p; })
+ /* diskualifikasi (sticky: tersimpan; admin dapat memulihkan) dan daftar yang belum melapor */
+ const dqOn = useReg && month >= WL_DQ_FROM, stored = dqOn ? wlDqGet().filter(x => x.month === month) : [];
+ const dq = [], pending = [], newDq = [], dqKeys = new Set();
+ if(dqOn) regs.forEach(g => {
+  const k = g.company + "|" + g.nikKey, dates = dateSets.get(k) || new Set(), sc = wlDqScan(month, g, dates), st = stored.find(x => x.key === k);
+  if(st && st.status === "pulih") return;
+  if(st || sc.hit){
+   const pp = map.get(k) || {};
+   const e = {id:st ? st.id : "DQ-" + month + "-" + k.replace(/[^\w]+/g, "_"), key:k, month, company:g.company, nik:g.nik, name:g.name, dept:g.dept || "",
+    from:st && st.from || sc.hit.from, to:st && st.to || sc.hit.to, km:pp.km || 0, n:pp.n || 0};
+   dq.push(e); dqKeys.add(k);
+   if(!st) newDq.push(Object.assign({status:"dq", createdAt:new Date().toISOString()}, e));
+   return;
+  }
+  if(sc.streak >= 1) pending.push({key:k, name:g.name, nik:g.nik, company:g.company, streak:sc.streak, never:!dates.size});
+ });
+ pending.sort((a, b) => b.streak - a.streak || String(a.name).localeCompare(String(b.name)));
+ const people = [...map.values()].filter(p => !dqKeys.has(p.key)).map(p => { p.age = wlAge(p.dob, ref); p.cat = wlCategory(p.gender, p.age); p.km = Math.round(p.km * 100) / 100; return p; })
   .sort((a, b) => b.km - a.km || a.min - b.min);
- return {regs, recs, people, skipped, useReg, ref};
+ return {regs, recs, people, skipped, useReg, ref, dq, pending, newDq, dqOn};
+}
+function wlPersistDq(A){
+ try{
+  if(!A || !A.newDq || !A.newDq.length || !wlAdmin()) return;
+  const cur = wlDqGet(), add = A.newDq.filter(n => !cur.some(c => c.id === n.id));
+  if(add.length) wlSet(WL_DQ_KEY, add.concat(cur));
+ }catch(e){}
+}
+function wlDqHTML(A, admin, showNik){
+ if(!A || !A.dqOn) return "";
+ const dq = A.dq || [], fmt = s => { const p = String(s).split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("id-ID", {day:"numeric", month:"short"}); };
+ const note = '<div class="wl-dq-note">Aturan: tidak melapor kegiatan ' + WL_DQ_DAYS + ' hari berturut-turut = <b>didiskualifikasi</b> (tidak masuk klasemen dan pemenang).</div>';
+ if(!dq.length) return '<div class="wl-dq" style="border-style:dashed;background:transparent">' + note + '</div>';
+ return '<div class="wl-dq"><h5>🚫 Diskualifikasi (' + dq.length + ')</h5>' + dq.map(e => '<div class="wl-dq-row"><span><b>' + escapeHTML(e.name) + '</b>' +
+  (showNik ? ' <span style="color:var(--muted)">(' + escapeHTML(e.nik) + ' • ' + escapeHTML(e.company) + ')</span>' : '') + '</span><span class="wl-dq-d">tidak melapor ' + fmt(e.from) + ' – ' + fmt(e.to) + '</span>' +
+  (admin ? '<button type="button" class="btn sm" onclick="wlDqRestore(\'' + e.id + '\')">Pulihkan</button>' : '') + '</div>').join("") + note + '</div>';
+}
+function wlDqRestore(id){
+ const cur = wlDqGet(), i = cur.findIndex(x => x.id === id); if(i < 0) return;
+ if(!confirm("Pulihkan " + (cur[i].name || "peserta") + " dan masukkan kembali ke klasemen?")) return;
+ cur[i] = Object.assign({}, cur[i], {status:"pulih", restoredAt:new Date().toISOString()}); wlSet(WL_DQ_KEY, cur);
+ try{ renderWellnessDashboard(); }catch(e){} try{ if(window.renderDashboard) window.renderDashboard(); }catch(e){}
+ showToast("Peserta dipulihkan ke klasemen.");
 }
 const wlKm = n => (Math.round(n * 100) / 100).toLocaleString("id-ID") + " km";
 const wlMin = m => { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + " j " + (m % 60) + " m" : m + " m"; };
@@ -4323,6 +4399,7 @@ function renderWellnessDashboard(){
  $("wlWinTitle").textContent = ended ? "🏆 Pemenang " + lbl + " per Kategori" : "🏁 Pemimpin Sementara " + lbl + " (pemenang diumumkan setelah akhir bulan)";
  const medal = ["🥇", "🥈", "🥉"];
  $("wlWinners").innerHTML = wlWinnersHTML(people, true);
+ wlPersistDq(A); { let c = $("wlDq"); if(!c){ c = document.createElement("div"); c.id = "wlDq"; $("wlWinners").insertAdjacentElement("afterend", c); } c.innerHTML = wlDqHTML(A, wlAdmin(), true); }
  $("wlBoard").innerHTML = people.length ? people.map((p, i) =>
   '<tr><td class="num">' + (i + 1) + '</td><td>' + escapeHTML(p.nik) + (p.conflict ? ' <span class="badge warn" title="Jenis kelamin / tanggal lahir berbeda antar laporan">⚠</span>' : "") + '</td><td>' + escapeHTML(p.name) + '</td><td>' + (p.gender === "L" ? "L" : "P") + '</td><td>' + (p.age == null ? "-" : p.age) + '</td><td>' + (p.cat ? escapeHTML(p.cat.label) : "-") + '</td><td><b>' + wlKm(p.km) + '</b></td><td>' + wlMin(p.min) + '</td><td>' + p.n + 'x</td></tr>').join("")
   : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Belum ada laporan pada bulan ini.</td></tr>';
@@ -5924,15 +6001,15 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
  document.addEventListener('pointermove',function(e){var c=e.target.closest&&e.target.closest('.mk-hc');if(c){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')}},{passive:true});
 
  window.__mkHome2=function(o,h){
-  idx=0;ensureTop();
-  var esc=h.esc,pl=plabel(),ptl=F.pt?' \u2022 '+esc(F.pt):'',cur=F.mode==='month'&&F.month===curKey(),rest=Math.max(0,o.reg-o.P.length);
+  idx=0;ensureTop();try{wlPersistDq(o.A)}catch(e){}
+  var esc=h.esc,pl=plabel(),ptl=F.pt?' \u2022 '+esc(F.pt):'',cur=F.mode==='month'&&F.month===curKey(),rest=Math.max(0,o.reg-o.P.length),pd=(o.A&&o.A.pending)||[],dqs=(o.A&&o.A.dq)||[];
   /* Wellness: hanya bulanan/tahunan, tanpa PT */
-  var W;if(F.mode==='year')W=wlYear(F.year);else{var rg=(o.A&&o.A.regs)||[],dp={};rg.forEach(function(r){if(r.dept)dp[r.dept]=1});W={people:o.P,reg:o.reg,n:o.n,km:o.km,nd:Object.keys(dp).length}}
+  var W;if(F.mode==='year')W=wlYear(F.year);else{var rg=(o.A&&o.A.regs)||[],dp={};rg.forEach(function(r){if(r.dept)dp[r.dept]=1});W={people:o.P,rep:o.P.length+dqs.filter(function(e){return e.n>0}).length,reg:o.reg,n:o.n,km:o.km,nd:Object.keys(dp).length}}
   function ld(label,p){return '<li'+(p?'':' class="z"')+'><span class="k">'+esc(label)+'</span><b class="n" title="'+(p?esc(p.name):'')+'">'+(p?esc(p.name):'Belum ada')+'</b><em>'+(p?p.km+' km':'-')+'</em></li>'}
   var rows='';WELLNESS_CATEGORIES.forEach(function(c){rows+=ld(c.label,W.people.find(function(p){return p.cat&&p.cat.id===c.id&&p.km>0}))});
   var tl=wlTopList(W.people);for(var i=0;i<2;i++)rows+=ld('Peringkat teratas '+(i+1),tl[i]);
   var ttl=F.mode==='year'?'Klasemen Tahun '+F.year:(cur?'Pemimpin Sementara':'Pemenang')+' Wellness';
-  var wlBody='<div class="mk2-sts"><div class="mk2-st">'+num(W.reg)+'<span>Peserta Pendaftar</span></div><div class="mk2-st">'+num(W.people.length)+'<span>Sudah Melapor</span></div><div class="mk2-st">'+num(W.n)+'<span>Laporan</span></div><div class="mk2-st">'+num(Math.round(W.km*10)/10,1)+'<span>Km</span></div><div class="mk2-st">'+num(W.nd)+'<span>Departemen</span></div></div>'+
+  var wlBody='<div class="mk2-sts"><div class="mk2-st">'+num(W.reg)+'<span>Peserta Pendaftar</span></div><div class="mk2-st">'+num(W.rep!=null?W.rep:W.people.length)+'<span>Sudah Melapor</span></div><div class="mk2-st">'+num(W.n)+'<span>Laporan</span></div><div class="mk2-st">'+num(Math.round(W.km*10)/10,1)+'<span>Km</span></div><div class="mk2-st">'+num(W.nd)+'<span>Departemen</span></div></div>'+
    '<div class="mk2-ldh">'+medal()+'<div><h4>'+ttl+'</h4><p>'+esc(pl)+(F.mode==='year'?' \u2022 akumulasi seluruh bulan':(cur?' \u2022 diumumkan setelah akhir bulan':''))+'</p></div></div><ul class="mk2-ld">'+rows+'</ul>';
   var out=card('hc-wl','Wellness Program',esc(pl)+' \u2022 tanpa filter PT','wellness','wellness','',wlBody);
   out+=card('hc-tr','Tren Aktivitas','<span id="mkTrendSub">&nbsp;</span>','','','<div class="mk2-big"><b id="mkTrendNum">0</b><span>record</span></div>','<div class="mk3-tabs" role="tablist">'+[['1','1 Bulan'],['3','3 Bulan'],['12','Tahunan']].map(function(t){return '<button type="button" role="tab" data-tr="'+t[0]+'" class="'+(F.tr===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div class="mk2-tc" id="mkTrend"></div>');
@@ -5957,9 +6034,16 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
   var TF=FL.length,pct=TF?Math.round(fit/TF*100):0;
   var lg=[['Fit',fit,h.COL.g],['Unfit',un,h.COL.r],['Perlu dilengkapi',inc,h.COL.o],['Belum TTD',ns,h.COL.n]];
   out+=card('hc-ft','Fatigue Risk Assessment',esc(pl)+ptl,'fatigue','fatigue','',gauge(pct)+'<div class="mk2-big mk2-ftn">'+num(TF)+'<span>asesmen &bull; '+pct+'% fit</span></div><ul class="mk2-lgd">'+lg.map(function(r){return '<li><i style="background:'+r[2]+'"></i><span>'+r[0]+'</span><b>('+r[1]+')</b></li>'}).join('')+'</ul>');
-  var rem=[['Asesmen unfit',o.un,h.COL.r,'fatigue','fatigue',1],['Asesmen perlu dilengkapi',o.inc,h.COL.o,'fatigue','fatigue',1],['Isi ulang menunggu persetujuan',o.pend,h.COL.o,'p3k','isiulang',1],['Item kotak rusak (X)',o.x,h.COL.r,'p3k','inspeksi',0],['Peserta belum melapor',rest,h.COL.b,'wellness','wellness',1]].filter(function(r){return r[1]>0&&(!o.md||r[5])});
+  function names(){
+   function tag(p,dq){var t=dq?(p.n?p.n+' laporan':'tanpa laporan'):(p.never?'belum pernah lapor':p.streak+' hari');return '<span class="mk3-nm'+(!dq&&p.streak>=WL_DQ_DAYS-1?' risk':'')+'" title="'+esc(p.nik)+' \u2022 '+esc(p.company)+'">'+esc(p.name)+' <em>'+t+(!dq&&p.streak>=WL_DQ_DAYS-1?' \u26A0':'')+'</em></span>'}
+   var s='';
+   if(pd.length)s+='<div class="mk3-names"><h4>Belum melapor ('+pd.length+') \u2022 \u26A0 = 1 hari lagi tidak lapor, didiskualifikasi</h4><div>'+pd.slice(0,40).map(function(p){return tag(p,0)}).join('')+(pd.length>40?'<span class="mk3-nm">+'+(pd.length-40)+' lainnya</span>':'')+'</div></div>';
+   if(dqs.length)s+='<div class="mk3-names dq"><h4>Diskualifikasi ('+dqs.length+') \u2022 tidak melapor '+WL_DQ_DAYS+' hari berturut-turut</h4><div>'+dqs.map(function(p){return tag(p,1)}).join('')+'</div></div>';
+   return s;
+  }
+  var rem=[['Asesmen unfit',o.un,h.COL.r,'fatigue','fatigue',1],['Asesmen perlu dilengkapi',o.inc,h.COL.o,'fatigue','fatigue',1],['Isi ulang menunggu persetujuan',o.pend,h.COL.o,'p3k','isiulang',1],['Item kotak rusak (X)',o.x,h.COL.r,'p3k','inspeksi',0],['Peserta belum melapor',pd.length,h.COL.b,'wellness','wellness',1],['Peserta diskualifikasi',dqs.length,h.COL.r,'wellness','wellness',1]].filter(function(r){return r[1]>0&&(!o.md||r[5])});
   var bn=$('mkBellN');if(bn){bn.textContent=rem.length?rem.length:'';bn.style.display=rem.length?'':'none'}
-  out+=card('hc-rm','Perlu Tindak Lanjut','Klik untuk membuka','','','','<div class="mk2-rem">'+(rem.length?rem.map(function(r){return '<button type="button" class="mk2-chip" data-go="'+r[3]+'" data-sec="'+r[4]+'"><i style="background:'+r[2]+'"></i>'+r[0]+'<b>'+r[1]+'</b></button>'}).join(''):'<span class="mk-empty">Semua beres, tidak ada tindak lanjut &#10003;</span>')+'</div>');
+  out+=card('hc-rm','Perlu Tindak Lanjut','Klik untuk membuka','','','','<div class="mk2-rem">'+(rem.length?rem.map(function(r){return '<button type="button" class="mk2-chip" data-go="'+r[3]+'" data-sec="'+r[4]+'"><i style="background:'+r[2]+'"></i>'+r[0]+'<b>'+r[1]+'</b></button>'}).join(''):'<span class="mk-empty">Semua beres, tidak ada tindak lanjut &#10003;</span>')+'</div>'+names());
   return out;
  };
  function countUp(){
@@ -7196,6 +7280,29 @@ html body:not(.ld-view).mk-auth .mk-hc:hover{transform:translateY(-4px);box-shad
 .mk2-lgd li{transition:transform .25s}.mk2-lgd li:hover{transform:translateX(4px)}
 .mk2-chip{transition:transform .25s,background .25s}.mk2-chip:hover{transform:translateY(-2px)}
 @media(prefers-reduced-motion:reduce){.mk-hc,.mk2-b,.mk2-line *,.mk2-gauge .pg,.nd-g,.mk3-pb i,.mk3-fp,.mk2-ld li{animation:none!important;transition:none!important}}
+</style>
+<style id="dqCss">
+/* Tombol pilihan inspeksi V / X / N/A: warna selalu terlihat (menimpa aturan tema neon) */
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn{background:transparent;border-width:1.5px;font-weight:700}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.v{border-color:#22c55e;color:#4ade80}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.x{border-color:#ef4444;color:#f87171}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.na{border-color:#94a3b8;color:#cbd5e1}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.v.on{background:linear-gradient(135deg,#0b6b4a,#14a674);color:#fff;border-color:#6ee7b7;box-shadow:0 0 0 3px rgba(52,211,153,.35)}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.x.on{background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;border-color:#fca5a5;box-shadow:0 0 0 3px rgba(239,68,68,.35)}
+:is(#wellness,#usage,#inspection,#refill,#fatigue) .st-btn.na.on{background:linear-gradient(135deg,#475569,#64748b);color:#fff;border-color:#e2e8f0;box-shadow:0 0 0 3px rgba(148,163,184,.4)}
+/* Diskualifikasi wellness */
+.wl-dq{margin-top:14px;padding:12px 14px;border:1px solid rgba(239,68,68,.45);border-radius:14px;background:rgba(239,68,68,.08)}
+.wl-dq h5{margin:0 0 8px;font-size:14px;color:#f87171}
+.wl-dq-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:6px 0;border-bottom:1px dashed rgba(239,68,68,.3);font-size:13px}
+.wl-dq-d{color:var(--muted,#9aa)}
+.wl-dq-note{margin-top:8px;font-size:12px;color:var(--muted,#9aa)}
+.mk3-names{margin-top:14px;padding-top:12px;border-top:1px solid #2b2b2b}
+.mk3-names h4{margin:0 0 8px;font-size:.82rem;font-weight:600;color:rgba(255,255,255,.75)}
+.mk3-names>div{display:flex;flex-wrap:wrap;gap:8px}
+.mk3-nm{padding:.35rem .8rem;border-radius:999px;background:#1f1f1f;font-size:.8rem;color:#fff}
+.mk3-nm em{font-style:normal;color:rgba(255,255,255,.55);margin-left:4px}
+.mk3-nm.risk{background:rgba(245,158,11,.16);box-shadow:inset 0 0 0 1px rgba(245,158,11,.55)}.mk3-nm.risk em{color:#fbbf24}
+.mk3-names.dq h4{color:#f87171}.mk3-names.dq .mk3-nm{background:rgba(239,68,68,.14);box-shadow:inset 0 0 0 1px rgba(239,68,68,.5)}
 </style>
 </body>
 </html>
