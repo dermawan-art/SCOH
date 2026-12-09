@@ -4019,7 +4019,7 @@ function pickInspBox(id){
  const b = getBoxes().find(x => x.id === id);
  if($("loc")) $("loc").readOnly = !!b;
  if(b){
-  $("loc").value = b.loc;
+  $("loc").value = b.name || b.loc;
   if($("companySelect") && b.company && $("companySelect").value !== b.company){ $("companySelect").value = b.company; try{ syncCompanyFormUI(); }catch(e){} refreshBoxPick(); }
  }
  try{ saveDraftSilent(); }catch(e){}
@@ -5196,7 +5196,7 @@ function applyBoxFromHash(){
  let bn = $("boxBanner");
  if(!bn){ bn = document.createElement("div"); bn.id = "boxBanner"; bn.className = "box-banner no-print"; document.querySelector(".tabs").insertAdjacentElement("afterend", bn); }
  bn.innerHTML = '📦 <b>' + escapeHTML(name) + '</b> — ' + escapeHTML(loc) + ' <span style="flex:1"></span><button type="button" class="btn sm primary" onclick="switchTab(\'usage\')">Catat Penggunaan</button><button type="button" class="btn sm primary" onclick="switchTab(\'inspection\')">Inspeksi</button><button type="button" class="btn sm primary" onclick="switchTab(\'refill\')">Isi Ulang</button>';
- try{ refreshBoxPick(); if($("boxPick")) $("boxPick").value = window.__curBoxId; if($("loc")) $("loc").readOnly = true; }catch(e){}
+ try{ refreshBoxPick(); if($("boxPick")) $("boxPick").value = window.__curBoxId; if($("loc")){ $("loc").value = name || loc; $("loc").readOnly = true; } }catch(e){}
  switchTab(q.get("go") === "inspection" ? "inspection" : "usage");
  showToast("Kotak " + name + " terpilih.");
 }
