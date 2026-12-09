@@ -1118,6 +1118,7 @@ html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.on::after{c
    <p class="sub" id="inspSub">PT Trimegah Bangun Persada Tbk • Dokumen: TBP-FR-OH-04.08-02</p>
    <div class="grid">
     <div class="field"><label for="companySelect">Perusahaan (Entitas Form)</label><select id="companySelect" onchange="syncCompanyFormUI();saveDraftSilent()"><option value="PT TBP">PT TBP — PT Trimegah Bangun Persada Tbk (TBP-FR-OH-04.08-02)</option><option value="PT GPS">PT GPS — PT Gane Permai Sentosa (GPS-FR-OH-04.08-02)</option></select></div>
+    <div class="field full"><label for="boxPick">Pilih Kotak P3K (ID kotak) *</label><select id="boxPick" onfocus="refreshBoxPick()" onchange="pickInspBox(this.value)"><option value="">— Pilih kotak —</option></select><div class="note" id="boxPickHint" style="margin-top:4px">Otomatis terpilih jika form dibuka lewat QR / link kotak. Inspeksi tersambung ke kotak lewat ID, bukan lewat ketikan lokasi.</div></div>
     <div class="field"><label for="loc">Lokasi Kotak P3K</label><input id="loc" placeholder="Contoh: Kantor / Workshop / Pos Security" oninput="saveDraftSilent()"></div>
     <div class="field"><label for="period">Periode Pemeriksaan</label><input id="period" placeholder="Contoh: November 2026" oninput="saveDraftSilent()"></div>
     <div class="field"><label for="inspDate">Tanggal Pemeriksaan</label><input id="inspDate" type="date" onchange="saveDraftSilent()"></div>
@@ -2450,6 +2451,7 @@ function getFormMeta(){
   company: ($("companySelect") ? $("companySelect").value : "PT TBP") || "PT TBP",
   location: $("loc").value.trim(),
   boxId: window.__curBoxId || "",
+  boxName: ((getBoxes().find(x => x.id === window.__curBoxId)) || {}).name || "",
   period: $("period").value.trim(),
   date: $("inspDate").value,
   inspector: $("inspector").value.trim(),
@@ -2525,6 +2527,11 @@ function setInspectionRecords(arr){
 function saveInspectionRecord(){
  const meta = getFormMeta();
  if(!meta.location){alert("Mohon isi Lokasi Kotak P3K terlebih dahulu.");$("loc").focus();return;}
+ if(getBoxes().length){
+  const bb = getBoxes().find(x => x.id === meta.boxId);
+  if(!bb){ alert("Pilih Kotak P3K dari daftar (atau buka form lewat QR / link kotak) agar inspeksi tersambung ke ID kotak yang benar."); if($("boxPick")) $("boxPick").focus(); return; }
+  if(meta.company && bb.company && meta.company !== bb.company){ alert("PT pada form tidak sama dengan PT kotak yang dipilih. Pilih ulang kotaknya."); return; }
+ }
  if(!meta.date){alert("Mohon isi Tanggal Pemeriksaan terlebih dahulu.");$("inspDate").focus();return;}
  if(!meta.inspector){alert("Mohon isi Nama Pemeriksa / PIC First Aider terlebih dahulu.");$("inspector").focus();return;}
  if(!meta.inspectorSignature){alert("Mohon bubuhkan Tanda Tangan Pemeriksa / PIC First Aider terlebih dahulu.");return;}
@@ -3155,6 +3162,7 @@ function exportAllInspectionsCSV(){
 function switchTab(tabId){
  document.querySelectorAll(".tab").forEach(x => {const on = x.dataset.tab === tabId; x.classList.toggle("active", on); x.setAttribute("aria-selected", on ? "true" : "false");});
  document.querySelectorAll(".tab-content").forEach(x => x.classList.toggle("hidden", x.id !== tabId));
+ if(tabId === "inspection"){ try{ refreshBoxPick(); }catch(e){} }
  if(tabId === "dashboard"){
   syncDashboardGateUI();
   if(isDashboardAuthorized())renderDashboard();
@@ -3974,16 +3982,56 @@ if($("rDate"))$("rDate").addEventListener("change", updateRefillSignPreview);
    ========================================================================== */
 function getBoxes(){ try{ const a = JSON.parse(localStorage.getItem("sc_boxes") || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
 function setBoxes(arr){ localStorage.setItem("sc_boxes", JSON.stringify(arr)); }
-/* Cocokkan record inspeksi ke kotak: boxId, atau lokasi/nama (abaikan spasi, huruf besar, tanda baca; boleh saling mengandung) */
-function scBoxMatch(r, b){
- if(!r || !b) return false;
- if(r.company && b.company && r.company !== b.company) return false;
- if(r.boxId && r.boxId === b.id) return true;
+/* Petakan record inspeksi ke kotak, SATU record -> SATU kotak (skor terbaik: boxId > nama > lokasi > saling mengandung) */
+function scBoxInspMap(recs, boxes){
  const nk = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
- const rl = nk(r.location); if(!rl) return false;
- return [nk(b.loc), nk(b.name)].some(t => t && (t === rl || (Math.min(t.length, rl.length) >= 4 && (t.indexOf(rl) > -1 || rl.indexOf(t) > -1))));
+ const contain = (t, rl) => t && rl && Math.min(t.length, rl.length) >= 4 && (t.indexOf(rl) > -1 || rl.indexOf(t) > -1);
+ const sorted = recs.slice().sort((a, c) => String(c.date || c.createdAt) > String(a.date || a.createdAt) ? 1 : -1);
+ const bx = boxes.map(b => ({b, n:nk(b.name), l:nk(b.loc)})), map = new Map(), unmatched = [];
+ sorted.forEach(r => {
+  const rl = nk(r.location); let best = 0, cands = [];
+  bx.forEach(x => {
+   if(r.company && x.b.company && r.company !== x.b.company) return;
+   let sc = 0;
+   if(r.boxId && r.boxId === x.b.id) sc = 100;
+   else if(rl){ if(x.n === rl) sc = 90; else if(x.l === rl) sc = 70; else if(contain(x.n, rl)) sc = 50; else if(contain(x.l, rl)) sc = 40; }
+   if(!sc) return;
+   if(sc > best){ best = sc; cands = [x]; } else if(sc === best) cands.push(x);
+  });
+  if(!cands.length){ unmatched.push(r); return; }
+  const pick = cands.find(x => !map.has(x.b.id)) || cands[0];
+  if(!map.has(pick.b.id)) map.set(pick.b.id, r);
+ });
+ return {map, unmatched};
 }
-window.scBoxMatch = scBoxMatch;
+window.scBoxInspMap = scBoxInspMap;
+function refreshBoxPick(){
+ const sel = $("boxPick"); if(!sel) return;
+ const cur = window.__curBoxId || sel.value || "";
+ const comp = $("companySelect") ? $("companySelect").value : "";
+ const boxes = getBoxes().filter(b => !comp || b.company === comp);
+ sel.innerHTML = '<option value="">— Pilih kotak —</option>' + boxes.map(b => '<option value="' + escapeHTML(b.id) + '">' + escapeHTML(b.name) + ' — ' + escapeHTML(b.loc) + ' (' + escapeHTML(b.company) + ')</option>').join("");
+ if(cur && boxes.some(b => b.id === cur)) sel.value = cur;
+ else if(cur){ window.__curBoxId = ""; if($("loc")) $("loc").readOnly = false; }
+}
+function pickInspBox(id){
+ window.__curBoxId = id || "";
+ const b = getBoxes().find(x => x.id === id);
+ if($("loc")) $("loc").readOnly = !!b;
+ if(b){
+  $("loc").value = b.loc;
+  if($("companySelect") && b.company && $("companySelect").value !== b.company){ $("companySelect").value = b.company; try{ syncCompanyFormUI(); }catch(e){} refreshBoxPick(); }
+ }
+ try{ saveDraftSilent(); }catch(e){}
+}
+function copyBoxLink(id){
+ const b = getBoxes().find(x => x.id === id); if(!b) return;
+ const url = boxUrl(b) + "&go=inspection";
+ const ok = () => showToast("Link inspeksi kotak " + b.name + " disalin.");
+ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(ok, () => window.prompt("Salin link ini:", url)); return; }
+ const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t); t.select();
+ try{ document.execCommand("copy"); ok(); }catch(e){ window.prompt("Salin link ini:", url); } t.remove();
+}
 
 function bxCancelEdit(){
  window.__bxEditId = null;
@@ -4046,9 +4094,9 @@ function printBoxQR(id){
 }
 
 function lastInspectionFor(b){
- const key = x => String(x || "").trim().toLowerCase();
- return getInspectionRecords().filter(r => scBoxMatch(r, b))
-  .sort((a, c) => String(c.date || c.createdAt) > String(a.date || a.createdAt) ? 1 : -1)[0] || null;
+ const sig = (localStorage.getItem("p3k_insp_records") || "").length + "|" + (localStorage.getItem("sc_boxes") || "").length + "|" + (localStorage.getItem("p3k_insp_records") || "").slice(0, 60);
+ if(!window.__lifCache || window.__lifCache.sig !== sig) window.__lifCache = {sig, m:scBoxInspMap(getInspectionRecords(), getBoxes()).map};
+ return window.__lifCache.m.get(b.id) || null;
 }
 
 function boxStatus(b){
@@ -4087,7 +4135,7 @@ function renderPhase3(){
  const boxes = getBoxes();
  $("p3Boxes").innerHTML = boxes.length ? boxes.map(b => {
   const st = boxStatus(b);
-  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="editBox(\'' + b.id + '\')">Edit</button> <button type="button" class="btn sm" onclick="printBoxQR(\'' + b.id + '\')">Cetak QR</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + b.id + '\')">Hapus</button></div></div>';
+  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="editBox(\'' + b.id + '\')">Edit</button> <button type="button" class="btn sm" onclick="printBoxQR(\'' + b.id + '\')">Cetak QR</button> <button type=\"button\" class=\"btn sm\" onclick=\"copyBoxLink(\'' + b.id + '\')\">Salin Link</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + b.id + '\')">Hapus</button></div></div>';
  }).join("") : '<div style="color:var(--muted);font-size:13px">Belum ada kotak. Tambahkan kotak P3K lalu cetak QR untuk ditempel pada kotak.</div>';
 
  const rem = [];
@@ -5148,7 +5196,8 @@ function applyBoxFromHash(){
  let bn = $("boxBanner");
  if(!bn){ bn = document.createElement("div"); bn.id = "boxBanner"; bn.className = "box-banner no-print"; document.querySelector(".tabs").insertAdjacentElement("afterend", bn); }
  bn.innerHTML = '📦 <b>' + escapeHTML(name) + '</b> — ' + escapeHTML(loc) + ' <span style="flex:1"></span><button type="button" class="btn sm primary" onclick="switchTab(\'usage\')">Catat Penggunaan</button><button type="button" class="btn sm primary" onclick="switchTab(\'inspection\')">Inspeksi</button><button type="button" class="btn sm primary" onclick="switchTab(\'refill\')">Isi Ulang</button>';
- switchTab("usage");
+ try{ refreshBoxPick(); if($("boxPick")) $("boxPick").value = window.__curBoxId; if($("loc")) $("loc").readOnly = true; }catch(e){}
+ switchTab(q.get("go") === "inspection" ? "inspection" : "usage");
  showToast("Kotak " + name + " terpilih.");
 }
 
@@ -6034,11 +6083,11 @@ body.mk-auth #dashboard>.panel,html[data-theme] body.mk-auth #dashboard>.panel{b
    tt='Isi Ulang P3K';sb=esc(pl)+ptl;body2=bars([['Permintaan',R.length],['Menunggu',pend],['Disetujui',Math.max(0,R.length-pend)]]);
    out+=card('hc-ins',tt,sb,'p3k','isiulang','<div class="mk2-big"><span>Total</span><b>'+R.length+'</b></div>',body2);
   }else{
-   var key=function(q){return String(q||'').trim().toLowerCase()},boxes=getBoxes().filter(function(b){return !F.pt||b.company===F.pt}),ir=getInspectionRecords().filter(inP),done=[],todo=[];
-   boxes.forEach(function(b){(ir.some(function(r){return window.scBoxMatch(r,b)})?done:todo).push(b)});
+   var key=function(q){return String(q||'').trim().toLowerCase()},boxes=getBoxes().filter(function(b){return !F.pt||b.company===F.pt}),ir=getInspectionRecords().filter(inP).filter(ptOK),done=[],todo=[],mp=window.scBoxInspMap(ir,boxes);
+   boxes.forEach(function(b){(mp.map.has(b.id)?done:todo).push(b)});
    var T=boxes.length,pc=T?Math.round(done.length/T*100):0;
    body2='<div class="mk2-sts mk3-ins"><div class="mk2-st">'+num(T)+'<span>Total Kotak</span></div><div class="mk2-st">'+num(done.length)+'<span>Sudah Diinspeksi</span></div><div class="mk2-st mk3-bad">'+num(todo.length)+'<span>Belum Diinspeksi</span></div></div>'+
-    '<div class="mk3-pb" role="progressbar" aria-valuenow="'+pc+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pc+'%"></i></div><div class="mk3-pl">'+pc+'% kotak sudah diinspeksi \u2022 '+esc(pl)+'</div>'+
+    '<div class="mk3-pb" role="progressbar" aria-valuenow="'+pc+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pc+'%"></i></div><div class="mk3-pl">'+pc+'% kotak sudah diinspeksi \u2022 '+esc(pl)+'</div><div class="mk3-pl">'+ir.length+' record inspeksi masuk \u2022 '+done.length+' kotak terhitung'+(mp.unmatched.length?' \u2022 '+mp.unmatched.length+' record tidak cocok dengan kotak':'')+'</div>'+
     (T?'<div class="mk-cap">Belum diinspeksi</div><ul class="mk3-todo">'+(todo.length?todo.slice(0,6).map(function(b){return '<li><b>'+esc(b.name)+'</b><span>'+esc(b.loc)+' \u2022 '+esc(b.company)+'</span></li>'}).join('')+(todo.length>6?'<li class="more">+'+(todo.length-6)+' kotak lainnya</li>':''):'<li class="ok">Semua kotak sudah diinspeksi \u2713</li>')+'</ul>':'<div class="mk-empty">Belum ada kotak. Tambahkan di Master Kotak &amp; QR Code.</div>');
    out+=card('hc-ins','Kotak P3K','Status inspeksi \u2022 '+esc(pl)+ptl,'p3k','inspeksi','',body2);
   }
