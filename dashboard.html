@@ -3265,8 +3265,13 @@ function refillSiteFor(company){ return String(company || "").toUpperCase().incl
 function refillKnownLocations(company){
  const seen = new Set(), out = [];
  const add = (v, co) => { v = String(v || "").trim(); if(!v || seen.has(v.toLowerCase())) return; if(co && company && co !== company) return; seen.add(v.toLowerCase()); out.push(v); };
- try{ getBoxes().forEach(b => add(b.loc, b.company)); }catch(e){}
- try{ getInspectionRecords().forEach(r => add(r.location, r.company)); }catch(e){}
+ try{ getBoxes().forEach(b => add(b.name || b.loc, b.company)); }catch(e){}
+ try{
+  /* lokasi lama dari record hanya ditampilkan jika bukan kode lokasi milik sebuah kotak (supaya daftar hanya berisi nama gedung) */
+  const nk = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const codes = new Set(getBoxes().filter(b => b.name && b.loc && nk(b.loc) !== nk(b.name)).map(b => nk(b.loc)));
+  getInspectionRecords().forEach(r => { if(!codes.has(nk(r.location))) add(r.location, r.company); });
+ }catch(e){}
  return out;
 }
 function refreshRefillLocationOptions(){
@@ -5189,7 +5194,7 @@ function applyBoxFromHash(){
  if(!q.get("box"))return;
  const name = q.get("n") || "", loc = q.get("l") || "", comp = q.get("c") || "";
  window.__curBoxId = q.get("box") || "";
- ["uLoc", "loc", "rLocation"].forEach(id => { if($(id)) $(id).value = loc; });
+ ["uLoc", "loc", "rLocation"].forEach(id => { if($(id)) $(id).value = name || loc; });
  [["companySelect", "syncCompanyFormUI"], ["rCompany", "syncRefillCompanyUI"], ["uCompany", "syncUsageCompanyUI"]].forEach(([id, fn]) => {
   const el = $(id); if(el && [...el.options].some(o => o.value === comp)){ el.value = comp; if(typeof window[fn] === "function") window[fn](); }
  });
