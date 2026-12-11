@@ -78,7 +78,8 @@ function scSetDeptVal(el, v){
   }
   function has(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
   /* Kode akses karyawan: dikirim sebagai header, disimpan di browser ini saja (tidak ikut disinkronkan) */
-  function hdr(h){ var c = raw(KODE); if(c) h['X-SC-Key'] = c; return h; }
+  var rlsInfo = { policy: 'enforced', role: 'admin', company: 'ALL' };
+  function hdr(h){ var c = raw(KODE); if(c) h['X-SC-Key'] = c; h['X-SC-RLS-Client'] = 'admin'; h['X-SC-Company'] = 'ALL'; return h; }
   /* Kotak kode akses di dalam halaman (window.prompt sering diblokir di browser WhatsApp/aplikasi lain) */
   var autoAsked = false;
   function el(t, css, txt){ var e = document.createElement(t); if(css) e.style.cssText = css; if(txt) e.textContent = txt; return e; }
@@ -189,7 +190,15 @@ function scSetDeptVal(el, v){
   function post(k, p){
     var body = p.ops ? { key: k, ops: p.ops } : { key: k, value: p.value };
     return fetch(API, { method: 'POST', headers: hdr({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) })
-      .then(function(r){ if(r.status === 403) askCode(); if(!r.ok) throw new Error('POST ' + k + ' ' + r.status); });
+      .then(function(r){
+        if(r.headers){
+          var rl = r.headers.get('X-SC-RLS-Role'), pl = r.headers.get('X-SC-RLS-Policy');
+          if(rl) rlsInfo.role = rl;
+          if(pl) rlsInfo.policy = pl;
+        }
+        if(r.status === 403 && !(r.headers && r.headers.get('X-SC-RLS-Policy'))) askCode();
+        if(!r.ok) throw new Error('POST ' + k + ' ' + r.status);
+      });
   }
 
   function syncNow(){
@@ -197,7 +206,16 @@ function scSetDeptVal(el, v){
     running = true;
     var plan = [], snap = [];
     fetch(API, { cache: 'no-store', headers: hdr({}) })
-      .then(function(r){ if(r.status === 403) askCode(); else if(r.ok) chip(false); if(!r.ok) throw new Error('GET ' + r.status); return r.json(); })
+      .then(function(r){
+        if(r.headers){
+          var rl = r.headers.get('X-SC-RLS-Role'), pl = r.headers.get('X-SC-RLS-Policy');
+          if(rl) rlsInfo.role = rl;
+          if(pl) rlsInfo.policy = pl;
+        }
+        if(r.status === 403) askCode(); else if(r.ok) chip(false);
+        if(!r.ok) throw new Error('GET ' + r.status);
+        return r.json();
+      })
       .then(function(remote){
         remote = (remote && typeof remote === 'object') ? remote : {};
         var keys = {}, k, i, changed = [];
@@ -244,7 +262,7 @@ function scSetDeptVal(el, v){
   window.addEventListener('online', syncNow);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncNow(); });
   setInterval(function(){ if(!document.hidden) syncNow(); }, POLL);
-  window.__scSync = { syncNow: syncNow };
+  window.__scSync = { syncNow: syncNow, rls: rlsInfo };
   syncNow();
 })();
 

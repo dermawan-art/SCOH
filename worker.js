@@ -24,10 +24,103 @@ const HARI_SIMPAN = 14;              // lama cadangan disimpan di KV
 const TTL_CADANGAN = HARI_SIMPAN * 24 * 3600;
 const POLA_TAG = /^\d{4}-\d{2}-\d{2}(-[a-z0-9]+)?$/;
 const KUNCI_WELLNESS = "p3k_wellness_records";
+const COMPANY_SCOPED_KEYS = new Set([
+  "p3k_usage_records",
+  "p3k_insp_records",
+  "p3k_refill_records",
+  "p3k_fatigue_records",
+  "sc_boxes",
+]);
+
+function normalizeCompany(v) {
+  const s = String(v || "").trim().toUpperCase();
+  if (!s) return null;
+  if (s === "PT TBP" || s === "TBP" || s.includes("TRIMEGAH")) return "PT TBP";
+  if (s === "PT GPS" || s === "GPS" || s.includes("GANE")) return "PT GPS";
+  return null;
+}
+
+function rlsCanReadRow(key, row, ctx) {
+  if (!ctx || ctx.role === "admin") return true;
+  if (key === "p3k_fatigue_records") return false; // data medis/fatigue hanya dibaca Admin/Paramedic
+  if (!COMPANY_SCOPED_KEYS.has(key) || !ctx.company) return true;
+  if (!row || typeof row !== "object") return true;
+  const rc = normalizeCompany(row.company);
+  return !rc || rc === ctx.company;
+}
+
+function rlsSanitizeWriteRow(key, row, existing, ctx) {
+  if (!ctx || ctx.role === "admin" || !row || typeof row !== "object") return { ok: true, row };
+  if (COMPANY_SCOPED_KEYS.has(key) && ctx.company) {
+    const rc = normalizeCompany(row.company);
+    if (rc && rc !== ctx.company) {
+      return { ok: false, error: "RLS: Akses tulis ditolak untuk perusahaan lain" };
+    }
+  }
+  const clean = { ...row };
+  if (key === "p3k_insp_records") {
+    if (existing && existing.paramedicApproval) clean.paramedicApproval = existing.paramedicApproval;
+    else delete clean.paramedicApproval;
+  } else if (key === "p3k_refill_records") {
+    if (existing) {
+      if (existing.handedSignature) clean.handedSignature = existing.handedSignature;
+      if (existing.receivedSignature) clean.receivedSignature = existing.receivedSignature;
+      if (existing.approvedSignature) clean.approvedSignature = existing.approvedSignature;
+    } else {
+      delete clean.receivedSignature;
+      delete clean.approvedSignature;
+    }
+  } else if (key === "p3k_fatigue_records") {
+    if (existing && existing.adminCompleted) clean.adminCompleted = existing.adminCompleted;
+    else delete clean.adminCompleted;
+  }
+  return { ok: true, row: clean };
+}
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const json = (obj, status = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { ...JSON_HEADERS, ...extra } });
+
+const HTML_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+function withSecurityHeaders(response, url, noStore = false) {
+  const h = new Headers(response.headers);
+  const ct = (h.get("Content-Type") || "").toLowerCase();
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("X-Frame-Options", "DENY");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  h.set("X-XSS-Protection", "0");
+  h.set("Cross-Origin-Opener-Policy", "same-origin");
+  h.set("Cross-Origin-Resource-Policy", "same-origin");
+  if (url.protocol === "https:") {
+    h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  if (ct.includes("application/json")) {
+    h.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  } else if (ct.includes("text/html")) {
+    h.set("Content-Security-Policy", HTML_CSP);
+  }
+  if (noStore && !h.has("Cache-Control")) {
+    h.set("Cache-Control", "no-store");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: h,
+  });
+}
 
 // Hanya kunci data ini yang boleh disinkronkan
 function kunciBoleh(k) {
@@ -90,6 +183,24 @@ export class SyncStore extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.sql.exec("CREATE TABLE IF NOT EXISTS data (k TEXT NOT NULL, i INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, i))");
       this.sql.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)");
+      this.sql.exec("CREATE TABLE IF NOT EXISTS auth_attempts (ip TEXT PRIMARY KEY, fails INTEGER NOT NULL, locked_until INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+      this.sql.exec("CREATE TABLE IF NOT EXISTS rls_policies (key_name TEXT PRIMARY KEY, read_scope TEXT NOT NULL, write_scope TEXT NOT NULL, delete_scope TEXT NOT NULL, approval_guard INTEGER NOT NULL)");
+      const kebijakanAwal = [
+        ["p3k_usage_records", "company_or_key", "company_or_key", "admin_only", 0],
+        ["p3k_insp_records", "company_or_key", "company_or_key", "admin_only", 1],
+        ["p3k_refill_records", "company_or_key", "company_or_key", "admin_only", 1],
+        ["p3k_fatigue_records", "admin_only", "company_or_key", "admin_only", 1],
+        ["sc_boxes", "company_or_key", "admin_or_key", "admin_only", 0],
+        ["p3k_wellness_regs", "public_key", "public_key", "admin_only", 0],
+        ["p3k_wellness_records", "public_key", "public_key", "admin_only", 0],
+        ["sc_employee_url", "public_key", "admin_only", "admin_only", 0],
+      ];
+      for (const p of kebijakanAwal) {
+        this.sql.exec(
+          "INSERT OR REPLACE INTO rls_policies (key_name, read_scope, write_scope, delete_scope, approval_guard) VALUES (?, ?, ?, ?, ?)",
+          p[0], p[1], p[2], p[3], p[4]
+        );
+      }
       const sudah = this.sql.exec("SELECT v FROM meta WHERE k = 'migrasi_kv'").toArray();
       if (sudah.length === 0) {
         await this.migrasiDariKV(env); // jika gagal, error dilempar dan akan dicoba lagi di permintaan berikutnya
@@ -208,21 +319,38 @@ export class SyncStore extends DurableObject {
     return { status: 200, data: { sukses: true, dipulihkan: Object.keys(isi).length, pengaman } };
   }
 
-  async bacaSemua() {
+  async bacaSemua(ctx = { role: "admin", company: null }) {
     const hasil = {};
     for (const b of this.sql.exec("SELECT k, v FROM data ORDER BY k, i")) {
       if (!kunciBoleh(b.k)) continue;
       hasil[b.k] = (hasil[b.k] || "") + b.v;
     }
+    if (!ctx || ctx.role === "admin") return hasil;
+    for (const k of Object.keys(hasil)) {
+      if (k === "p3k_fatigue_records") {
+        hasil[k] = "[]";
+        continue;
+      }
+      const arr = parseArray(hasil[k]);
+      if (Array.isArray(arr)) {
+        hasil[k] = JSON.stringify(arr.filter((row) => rlsCanReadRow(k, row, ctx)));
+      }
+    }
     return hasil;
   }
 
   // Tidak ada "await" antara baca dan tulis, jadi seluruh proses ini atomik.
-  async simpan(body) {
-    const { key, value, ops } = body || {};
+  async simpan(body, ctx = { role: "admin", company: null }) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return { status: 400, data: { sukses: false, error: "Data tidak valid" } };
+    }
+    const { key, value, ops } = body;
     if (typeof key !== "string" || !key) return { status: 400, data: { sukses: false, error: "Data tidak valid" } };
     // Kunci yang tidak diizinkan (draft, akun, tema, dll.) diabaikan tanpa error
     if (!kunciBoleh(key)) return { status: 200, data: { sukses: true, diabaikan: true } };
+    if (ctx && ctx.role !== "admin" && key === "sc_employee_url") {
+      return { status: 403, data: { sukses: false, error: "RLS: Hanya Admin yang dapat mengubah konfigurasi URL" } };
+    }
 
     const lama = this.baca(key);
     let baru;
@@ -233,8 +361,17 @@ export class SyncStore extends DurableObject {
       if (arr === null) arr = [];
       const peta = new Map();
       arr.forEach((r) => peta.set(idOf(r), r));
-      (Array.isArray(ops.del) ? ops.del : []).forEach((id) => peta.delete(id));
-      (Array.isArray(ops.upsert) ? ops.upsert : []).forEach((r) => peta.set(idOf(r), r));
+      const delList = Array.isArray(ops.del) ? ops.del : [];
+      if (ctx && ctx.role !== "admin" && delList.length > 0) {
+        return { status: 403, data: { sukses: false, error: "RLS: Hanya Admin yang dapat menghapus record" } };
+      }
+      delList.forEach((id) => peta.delete(id));
+      for (const r of (Array.isArray(ops.upsert) ? ops.upsert : [])) {
+        const id = idOf(r);
+        const cek = rlsSanitizeWriteRow(key, r, peta.get(id), ctx);
+        if (!cek.ok) return { status: 403, data: { sukses: false, error: cek.error } };
+        peta.set(id, cek.row);
+      }
       baru = JSON.stringify(Array.from(peta.values()));
     } else if (value !== undefined) {
       const daftarBaru = parseArray(value);
@@ -243,7 +380,12 @@ export class SyncStore extends DurableObject {
         const daftarLama = parseArray(lama) || [];
         const peta = new Map();
         daftarLama.forEach((r) => peta.set(idOf(r), r));
-        daftarBaru.forEach((r) => peta.set(idOf(r), r));
+        for (const r of daftarBaru) {
+          const id = idOf(r);
+          const cek = rlsSanitizeWriteRow(key, r, peta.get(id), ctx);
+          if (!cek.ok) return { status: 403, data: { sukses: false, error: cek.error } };
+          peta.set(id, cek.row);
+        }
         baru = JSON.stringify(Array.from(peta.values()));
       } else {
         baru = typeof value === "string" ? value : JSON.stringify(value); // nilai tunggal (mis. alamat)
@@ -322,6 +464,36 @@ export class SyncStore extends DurableObject {
     const hari = parseInt(this.ambilMeta("hapus_foto_hari") || "0", 10) || 0;
     return hari >= 7 ? this.hapusFoto(hari) : { sukses: true, dihapus: 0, nonaktif: true };
   }
+
+  // ── Anti-Brute-Force API Key & Basic Auth ──
+  cekBlokirAuth(ip) {
+    const sekarang = Date.now();
+    const row = this.sql.exec("SELECT fails, locked_until, updated_at FROM auth_attempts WHERE ip = ?", ip).toArray()[0];
+    if (!row) return { blocked: false, retryAfter: 0 };
+    if (row.locked_until > sekarang) {
+      return { blocked: true, retryAfter: Math.max(1, Math.ceil((row.locked_until - sekarang) / 1000)) };
+    }
+    if (sekarang - row.updated_at > 600000) {
+      this.sql.exec("DELETE FROM auth_attempts WHERE ip = ?", ip);
+    }
+    return { blocked: false, retryAfter: 0 };
+  }
+
+  catatGagalAuth(ip) {
+    const sekarang = Date.now();
+    const row = this.sql.exec("SELECT fails, updated_at FROM auth_attempts WHERE ip = ?", ip).toArray()[0];
+    const fails = (!row || sekarang - row.updated_at > 600000) ? 1 : row.fails + 1;
+    const lockedUntil = fails >= 15 ? sekarang + 300000 : 0; // kunci 5 menit setelah 15x gagal
+    this.sql.exec(
+      "INSERT OR REPLACE INTO auth_attempts (ip, fails, locked_until, updated_at) VALUES (?, ?, ?, ?)",
+      ip, fails, lockedUntil, sekarang
+    );
+    return { fails, lockedUntil };
+  }
+
+  hapusGagalAuth(ip) {
+    this.sql.exec("DELETE FROM auth_attempts WHERE ip = ?", ip);
+  }
 }
 
 // ───────────────────────── Keamanan ─────────────────────────
@@ -375,14 +547,30 @@ function dariSitusSendiri(request, url) {
   return false;
 }
 
-// Akses ke API: (a) kode akses karyawan yang cocok dengan secret EMPLOYEE_KEY, atau
-// (b) admin yang login Basic Auth DAN permintaan berasal dari situs sendiri (mencegah CSRF).
-// Bila EMPLOYEE_KEY belum diset, jalur (a) tertutup (aman secara bawaan).
+// Akses ke API: (a) kode akses karyawan yang cocok dengan secret EMPLOYEE_KEY (atau EMPLOYEE_KEY_PREVIOUS saat rotasi),
+// atau (b) admin yang login Basic Auth DAN permintaan berasal dari situs sendiri (mencegah CSRF).
+// Permintaan browser cross-site selalu ditolak. Bila EMPLOYEE_KEY belum diset, jalur (a) tertutup.
+async function resolveRlsContext(request, env, url) {
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site === "cross-site") return null;
+
+  if (dariSitusSendiri(request, url) && (await cekLoginAdmin(request, env))) {
+    return { role: "admin", company: "ALL", keyStatus: "admin" };
+  }
+
+  const kodeRaw = request.headers.get("X-SC-Key");
+  const kode = typeof kodeRaw === "string" ? kodeRaw.trim() : "";
+  if (kode && env.EMPLOYEE_KEY && (await samaAman(kode, String(env.EMPLOYEE_KEY).trim()))) {
+    return { role: "employee", company: normalizeCompany(request.headers.get("X-SC-Company")), keyStatus: "active" };
+  }
+  if (kode && env.EMPLOYEE_KEY_PREVIOUS && (await samaAman(kode, String(env.EMPLOYEE_KEY_PREVIOUS).trim()))) {
+    return { role: "employee", company: normalizeCompany(request.headers.get("X-SC-Company")), keyStatus: "rotating" };
+  }
+  return null;
+}
+
 async function cekAkses(request, env, url) {
-  const kode = request.headers.get("X-SC-Key");
-  if (kode && env.EMPLOYEE_KEY && (await samaAman(kode, env.EMPLOYEE_KEY))) return true;
-  if (dariSitusSendiri(request, url) && (await cekLoginAdmin(request, env))) return true;
-  return false;
+  return (await resolveRlsContext(request, env, url)) !== null;
 }
 
 // Pembatas laju (binding "ratelimits" di wrangler.jsonc). Bila binding belum ada, dilewati.
@@ -419,7 +607,7 @@ button.m{background:#b3261e}
 <p><a href="/dashboard" style="color:#8fd3ff">Kembali ke dashboard</a> | <a href="/dashboard/foto" style="color:#8fd3ff">Foto Wellness</a></p>
 </div><script>
 var d=document.getElementById('daftar'),p=document.getElementById('pesan');
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function muat(){fetch('/dashboard/cadangan/daftar',{cache:'no-store'}).then(function(r){return r.json()}).then(function(a){
  if(!a.length){d.textContent='Belum ada cadangan.';return}
  d.innerHTML=a.map(function(x){var w=x.waktu?new Date(x.waktu).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}):'';
@@ -532,7 +720,7 @@ function ext(d){return d.indexOf('data:image/png')===0?'png':'jpg'}
 function bersih(s){return String(s||'').replace(/[^A-Za-z0-9._-]+/g,'_').slice(0,40)}
 function csv(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
 var p=document.getElementById('pesan'),d=document.getElementById('daftar');
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hari(){return parseInt(document.getElementById('hari').value,10)||0}
 function muat(){fetch('/dashboard/foto/ringkasan?hari='+hari(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
  if(j.pengaturan&&j.pengaturan.hari>0&&!muat.sudah){document.getElementById('hari').value=j.pengaturan.hari}
@@ -608,7 +796,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.toLowerCase();
+    const isSensitive = path.startsWith("/dashboard") || path.startsWith("/api/");
+    const res = await handleFetch(request, env, url, path);
+    return withSecurityHeaders(res, url, isSensitive);
+  },
+};
 
+async function handleFetch(request, env, url, path) {
     // 1. Seluruh jalur /dashboard* dikunci (Basic Auth)
     if (path.startsWith("/dashboard")) {
       if (!(await cekLoginAdmin(request, env))) {
@@ -621,14 +815,16 @@ export default {
         try {
           return await rutFoto(request, env, url, path);
         } catch (err) {
-          return json({ sukses: false, error: err.message }, 500);
+          console.error("rutFoto error:", err);
+          return json({ sukses: false, error: "Terjadi kesalahan server" }, 500);
         }
       }
       if (path === "/dashboard/cadangan" || path.startsWith("/dashboard/cadangan/")) {
         try {
           return await rutCadangan(request, env, url, path);
         } catch (err) {
-          return json({ sukses: false, error: err.message }, 500);
+          console.error("rutCadangan error:", err);
+          return json({ sukses: false, error: "Terjadi kesalahan server" }, 500);
         }
       }
       return env.ASSETS.fetch(request);
@@ -637,19 +833,50 @@ export default {
     // 2. Jalur sinkron data
     if (path === "/api/sync-all") {
       try {
+        if (request.method === "OPTIONS") {
+          return new Response("CORS tidak diizinkan", { status: 403 });
+        }
         if (request.method !== "GET" && request.method !== "POST") {
           return new Response("Method tidak diizinkan", { status: 405, headers: { Allow: "GET, POST" } });
         }
-        if (!(await cekAkses(request, env, url))) {
-          // Batasi tebak-tebakan kode: percobaan gagal dihitung per IP
+        // Tolak API key yang dikirim lewat URL query string agar tidak bocor di log/history/Referer
+        for (const p of ["key", "api_key", "apikey", "token", "access_key"]) {
+          if (url.searchParams.has(p)) {
+            return json({ sukses: false, error: "API key wajib dikirim lewat header X-SC-Key, bukan URL" }, 400);
+          }
+        }
+
+        const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+        const clientIp = request.headers.get("CF-Connecting-IP") || "anonim";
+        const blokir = await stub.cekBlokirAuth(clientIp);
+        if (blokir.blocked) {
+          return json({ sukses: false, error: "Terlalu banyak percobaan gagal, coba lagi nanti" }, 429, { "Retry-After": String(blokir.retryAfter) });
+        }
+
+        const rlsCtx = await resolveRlsContext(request, env, url);
+        if (!rlsCtx) {
+          // Batasi tebak-tebakan kode: Cloudflare Rate Limiting + penguncian IP di Durable Object
+          await stub.catatGagalAuth(clientIp);
           if (!(await bolehLewat(env, "RL_GAGAL", request))) return tolakLaju();
           return json({ sukses: false, error: "Kode akses diperlukan" }, 403);
         }
-        const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+        await stub.hapusGagalAuth(clientIp);
+
+        const rlsHeaders = {
+          "X-SC-RLS-Policy": "enforced",
+          "X-SC-RLS-Role": rlsCtx.role,
+          "X-SC-RLS-Company": rlsCtx.company || "UNSCOPED",
+          "Cache-Control": "no-store, private",
+          "Pragma": "no-cache",
+          "Vary": "X-SC-Key, Authorization, Origin",
+        };
+        if (rlsCtx.keyStatus === "rotating") {
+          rlsHeaders["X-SC-Key-Rotation"] = "deprecated";
+        }
 
         if (request.method === "GET") {
           if (!(await bolehLewat(env, "RL_BACA", request))) return tolakLaju();
-          return json(await stub.bacaSemua());
+          return json(await stub.bacaSemua(rlsCtx), 200, rlsHeaders);
         }
 
         if (!(await bolehLewat(env, "RL_TULIS", request))) return tolakLaju();
@@ -661,19 +888,19 @@ export default {
         } catch {
           return json({ sukses: false, error: "JSON tidak valid" }, 400);
         }
-        const hasil = await stub.simpan(body);
-        return json(hasil.data, hasil.status);
+        const hasil = await stub.simpan(body, rlsCtx);
+        return json(hasil.data, hasil.status, rlsHeaders);
       } catch (err) {
-        return json({ sukses: false, error: err.message }, 500);
+        console.error("/api/sync-all error:", err);
+        return json({ sukses: false, error: "Terjadi kesalahan server" }, 500);
       }
     }
 
     // 3. Berkas internal tidak boleh dibuka publik
-    if (/^\/(worker\.js|wrangler\.jsonc?|package(-lock)?\.json|\.assetsignore|\.git|\.dev\.vars|node_modules)/.test(path)) {
+    if (/^\/(worker\.js|wrangler\.jsonc?|package(-lock)?\.json|\.assetsignore|\.git|\.dev\.vars|\.env(\..*)?|node_modules)/.test(path)) {
       return new Response("Not found", { status: 404 });
     }
 
     // 4. Halaman lain (index.html) bebas dibuka karyawan
     return env.ASSETS.fetch(request);
-  },
-};
+}

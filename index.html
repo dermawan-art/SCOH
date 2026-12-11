@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<title>SafeCore Occupational Health | Form Karyawan</title>
-<meta name="theme-color" content="#fbfcfc">
-<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;600&family=Mona+Sans:wdth,wght@75..125,400..800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>SafeCore Occupational Health | Portal Karyawan</title>
+<meta name="theme-color" content="#070707">
+<meta name="color-scheme" content="dark light">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <meta name="description" content="Safe Core Occupational Health: platform digital pengelolaan kotak P3K — penggunaan, inspeksi, isi ulang, dan dashboard record.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 56%27%3E%3Cpath d=%27M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z%27 fill=%27%234f9a2a%27/%3E%3Cpath d=%27M21 11h6v6h6v6h-6v6h-6v-6h-6v-6h6z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%22.35%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%2366BB6A%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%2343A047%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%2248%22%20height=%2248%22%20rx=%2212%22%20fill=%22url(%23g)%22/%3E%3Cg%20transform=%22translate(9.6%207.2)%20scale(.6)%22%3E%3Cpath%20d=%22M24%203%2043%2010v18c0%2012-8%2021-19%2025C13%2049%205%2040%205%2028V10z%22%20fill=%22%23fff%22/%3E%3Crect%20x=%2221%22%20y=%2211%22%20width=%226%22%20height=%2218%22%20rx=%221.5%22%20fill=%22%2343A047%22/%3E%3Crect%20x=%2215%22%20y=%2217%22%20width=%2218%22%20height=%226%22%20rx=%221.5%22%20fill=%22%2343A047%22/%3E%3Cpolyline%20points=%2212,38%2019,38%2022,33%2026,43%2029,38%2036,38%22%20fill=%22none%22%20stroke=%22%2343A047%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/g%3E%3C/svg%3E">
 <script>try{localStorage.getItem('x')}catch(e){var _m={};Object.defineProperty(window,'localStorage',{value:{getItem:function(k){return k in _m?_m[k]:null},setItem:function(k,v){_m[k]=String(v)},removeItem:function(k){delete _m[k]},clear:function(){_m={}}}})}</script>  
 <script>
 /* ===== SafeCore Sync v2 (dipakai bersama oleh index & dashboard) =====
@@ -63,7 +64,8 @@ function scSetDeptVal(el, v){
   }
   function has(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
   /* Kode akses karyawan: dikirim sebagai header, disimpan di browser ini saja (tidak ikut disinkronkan) */
-  function hdr(h){ var c = raw(KODE); if(c) h['X-SC-Key'] = c; return h; }
+  var rlsInfo = { policy: 'enforced', role: 'employee', company: '' };
+  function hdr(h){ var c = raw(KODE); if(c) h['X-SC-Key'] = c; h['X-SC-RLS-Client'] = 'employee'; var co = raw('sc_rls_company'); if(co) h['X-SC-Company'] = co; return h; }
   /* Kotak kode akses di dalam halaman (window.prompt sering diblokir di browser WhatsApp/aplikasi lain) */
   var autoAsked = false;
   function el(t, css, txt){ var e = document.createElement(t); if(css) e.style.cssText = css; if(txt) e.textContent = txt; return e; }
@@ -148,10 +150,12 @@ function scSetDeptVal(el, v){
     var m = merge(L, R, readBase(k)), out = { base: m };
     if(!(lv === null && m.length === 0) && !sameSet(m, L)) out.local = JSON.stringify(m);
     if((rv === null) ? m.length > 0 : !sameSet(m, R)){
-      /* kirim selisih saja (tambah/ubah + hapus), bukan seluruh array */
+      /* kirim selisih saja (tambah/ubah + hapus untuk admin), sesuai RLS */
       var rmap = mapOf(R), mmap = mapOf(m), up = [], dl = [];
       m.forEach(function(r){ var id = idOf(r); if(rmap[id] !== mmap[id]) up.push(r); });
-      R.forEach(function(r){ var id = idOf(r); if(!has(mmap, id)) dl.push(id); });
+      if(rlsInfo.role === 'admin'){
+        R.forEach(function(r){ var id = idOf(r); if(!has(mmap, id)) dl.push(id); });
+      }
       out.push = { ops: { upsert: up, del: dl } };
     }
     return out;
@@ -174,7 +178,15 @@ function scSetDeptVal(el, v){
   function post(k, p){
     var body = p.ops ? { key: k, ops: p.ops } : { key: k, value: p.value };
     return fetch(API, { method: 'POST', headers: hdr({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) })
-      .then(function(r){ if(r.status === 403) askCode(); if(!r.ok) throw new Error('POST ' + k + ' ' + r.status); });
+      .then(function(r){
+        if(r.headers){
+          var rl = r.headers.get('X-SC-RLS-Role'), pl = r.headers.get('X-SC-RLS-Policy');
+          if(rl) rlsInfo.role = rl;
+          if(pl) rlsInfo.policy = pl;
+        }
+        if(r.status === 403 && !(r.headers && r.headers.get('X-SC-RLS-Policy'))) askCode();
+        if(!r.ok) throw new Error('POST ' + k + ' ' + r.status);
+      });
   }
 
   function syncNow(){
@@ -182,7 +194,16 @@ function scSetDeptVal(el, v){
     running = true;
     var plan = [], snap = [];
     fetch(API, { cache: 'no-store', headers: hdr({}) })
-      .then(function(r){ if(r.status === 403) askCode(); else if(r.ok) chip(false); if(!r.ok) throw new Error('GET ' + r.status); return r.json(); })
+      .then(function(r){
+        if(r.headers){
+          var rl = r.headers.get('X-SC-RLS-Role'), pl = r.headers.get('X-SC-RLS-Policy');
+          if(rl) rlsInfo.role = rl;
+          if(pl) rlsInfo.policy = pl;
+        }
+        if(r.status === 403) askCode(); else if(r.ok) chip(false);
+        if(!r.ok) throw new Error('GET ' + r.status);
+        return r.json();
+      })
       .then(function(remote){
         remote = (remote && typeof remote === 'object') ? remote : {};
         var keys = {}, k, i, changed = [];
@@ -229,7 +250,7 @@ function scSetDeptVal(el, v){
   window.addEventListener('online', syncNow);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncNow(); });
   setInterval(function(){ if(!document.hidden) syncNow(); }, POLL);
-  window.__scSync = { syncNow: syncNow };
+  window.__scSync = { syncNow: syncNow, rls: rlsInfo };
   syncNow();
 })();
 
@@ -795,8 +816,8 @@ html[data-theme="light"] .tabs{background:rgba(255,255,255,.94);backdrop-filter:
 @media(max-width:700px){html[data-theme="light"] .tabs{box-shadow:0 -6px 22px rgba(16,55,50,.10)}}
 </style>
 <script>
-(function(){var t='light';try{t=localStorage.getItem('sc_theme')||'light'}catch(e){}
- if(t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t)})();
+(function(){var t='dark';try{t=localStorage.getItem('sc_theme')||'dark'}catch(e){}
+ if(t!=='light')t='dark';document.documentElement.setAttribute('data-theme',t)})();
 </script>
 <style id="fwCss">
 /* ===== Hero: Fun Walk ===== */
@@ -1354,17 +1375,504 @@ html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.x.on{backgr
 html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.na.on{background:#64748b!important;color:#fff!important;border-color:#e2e8f0!important;box-shadow:0 0 0 3px rgba(148,163,184,.5)}
 html body :is(#inspection,#usage,#refill,#fatigue,#wellness) .st-btn.on::after{content:" \2713"}
 </style>
+<style id="scDashboardUxCss">
+/* ===== SafeCore Portal Karyawan — Dashboard Admin UI/UX + UI/UX Pro Max ===== */
+:root,html[data-theme="dark"]{
+ --sc-bg:#070707;
+ --sc-rail:#101010;
+ --sc-surface:rgba(20,20,20,.94);
+ --sc-surface-2:#1b1c18;
+ --sc-surface-hover:rgba(215,232,129,.08);
+ --sc-border:rgba(236,237,226,.12);
+ --sc-border-strong:rgba(215,232,129,.35);
+ --sc-volt:#D7E881;
+ --sc-volt-dim:#A3C074;
+ --sc-volt-ink:#0A0A0A;
+ --sc-olive:#688838;
+ --sc-text:#ECEDE2;
+ --sc-dim:rgba(236,237,226,.68);
+ --sc-faint:rgba(236,237,226,.48);
+ --sc-sans:"Mona Sans","Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;
+ --sc-mono:"Azeret Mono",ui-monospace,Menlo,Consolas,monospace;
+ --sc-ease:cubic-bezier(.22,1,.36,1);
+ --bg:#070707;--card:#141414;--slate2:#1b1c18;--ink:#ECEDE2;--ink-light:rgba(236,237,226,.88);--muted:rgba(236,237,226,.68);
+ --line:rgba(236,237,226,.12);--line2:rgba(236,237,226,.22);
+ --coral:#A3C074;--coral-dark:#D7E881;--coral-soft:rgba(215,232,129,.12);--coral-line:rgba(215,232,129,.32);--coral-glow:rgba(215,232,129,.22);
+ --green:#86efac;--green2:rgba(34,197,94,.16);--red:#fca5a5;--red2:rgba(239,68,68,.16);--amber:#fcd34d;--amber2:rgba(245,158,11,.16);--blue:#D7E881;--blue2:rgba(215,232,129,.14);
+ --neon:#D7E881;--neon-glow:none;--mz-b:#A3C074;
+ --shadow:0 20px 50px rgba(0,0,0,.45);
+ color-scheme:dark;
+}
+html[data-theme="light"]{
+ --sc-bg:#F4F5EF;
+ --sc-rail:#FFFFFF;
+ --sc-surface:rgba(255,255,255,.96);
+ --sc-surface-2:#ECEEE5;
+ --sc-surface-hover:rgba(79,104,46,.08);
+ --sc-border:rgba(20,24,18,.12);
+ --sc-border-strong:rgba(79,104,46,.38);
+ --sc-volt:#4F682E;
+ --sc-volt-dim:#3D5222;
+ --sc-volt-ink:#FFFFFF;
+ --sc-olive:#688838;
+ --sc-text:#141712;
+ --sc-dim:#4B5445;
+ --sc-faint:#687261;
+ --bg:#F4F5EF;--card:#FFFFFF;--slate2:#ECEEE5;--ink:#141712;--ink-light:#2B3126;--muted:#4B5445;
+ --line:rgba(20,24,18,.12);--line2:rgba(20,24,18,.22);
+ --coral:#4F682E;--coral-dark:#3A4E20;--coral-soft:rgba(79,104,46,.10);--coral-line:rgba(79,104,46,.28);--coral-glow:rgba(79,104,46,.18);
+ --green:#15803d;--green2:#e7f6ec;--red:#b91c1c;--red2:#fdeaea;--amber:#92400e;--amber2:#fef3c7;--blue:#4F682E;--blue2:rgba(79,104,46,.12);
+ --neon:#4F682E;--neon-glow:none;--mz-b:#4F682E;
+ --shadow:0 12px 32px rgba(20,24,18,.08);
+ color-scheme:light;
+}
+
+ html,body{background:var(--sc-bg)!important;color:var(--sc-text)!important;font-family:var(--sc-sans)!important;font-size:15px;line-height:1.55;overflow-x:clip}
+ html[data-theme] body{padding-top:0!important}
+ body::before,body::after,.px-bg,.wl-photo{display:none!important}
+
+ /* Ambient glow matching Dashboard Admin (#070707 + #688838) */
+ .sc-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+ .sc-ambient-glow{position:absolute;inset:0;background:radial-gradient(78% 52% at 50% 110%,#688838 0%,rgba(66,92,36,.52) 36%,rgba(7,7,7,0) 74%),radial-gradient(120% 70% at 50% -15%,rgba(163,192,116,.10) 0%,transparent 65%)}
+ .sc-ambient-dots{position:absolute;inset:0;opacity:.32;background-image:radial-gradient(rgba(215,232,129,.22) 1px,transparent 1px);background-size:28px 28px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 35%,transparent 100%);mask-image:radial-gradient(ellipse 80% 70% at 50% 45%,#000 35%,transparent 100%)}
+ html[data-theme="light"] .sc-ambient-glow{background:radial-gradient(78% 52% at 50% 110%,rgba(104,136,56,.18) 0%,rgba(104,136,56,.06) 40%,transparent 74%),radial-gradient(120% 70% at 50% -15%,rgba(104,136,56,.08) 0%,transparent 65%)}
+ html[data-theme="light"] .sc-ambient-dots{opacity:.25;background-image:radial-gradient(rgba(79,104,46,.25) 1px,transparent 1px)}
+
+ /* Skip link + keyboard focus (UI/UX Pro Max) */
+ .sc-skip{position:fixed;left:16px;top:14px;z-index:100001;padding:10px 18px;border-radius:999px;background:var(--sc-volt);color:var(--sc-volt-ink);font-weight:700;font-size:13px;text-decoration:none;transform:translateY(-180%);transition:transform .2s var(--sc-ease)}
+ .sc-skip:focus{transform:none}
+ :focus-visible{outline:2px solid var(--sc-volt)!important;outline-offset:3px!important}
+ button,a,[role="tab"],select,input,textarea{touch-action:manipulation}
+ button,.btn,.wg-card,.mb-link,.theme-toggle,.sb-toggle,.acc-h,.acc-b button,.acc-b a{cursor:pointer}
+
+ /* Boot / Welcome Screen matching #ldBoot */
+ html[data-theme] #welcome{background:radial-gradient(78% 52% at 50% 110%,#688838 0%,rgba(66,92,36,.56) 36%,rgba(7,7,7,0) 74%),#070707!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+ #welcome .wc-logo{width:64px;height:64px;filter:none;animation:scBootSpin 6s linear infinite}
+ #welcome .wc-title{font-family:var(--sc-sans);font-stretch:118%;font-size:clamp(2rem,7vw,4rem);letter-spacing:-.03em;color:#ECEDE2;text-shadow:none}
+ #welcome .wc-sub{font-family:var(--sc-mono);font-size:12px;letter-spacing:.14em;color:#D7E881;text-shadow:none}
+ #welcome .wc-bar{background:rgba(236,237,226,.14);box-shadow:none}
+ #welcome .wc-bar i{background:#D7E881;box-shadow:0 0 12px rgba(215,232,129,.65)}
+ @keyframes scBootSpin{to{transform:rotate(360deg)}}
+
+ /* Typography hierarchy */
+ h1,h2,h3,h4,h5,.brand-name,.wg-t,.panel h2,.p3-card h3,.modal-header h3{font-family:var(--sc-sans)!important;font-stretch:115%;letter-spacing:-.025em!important;color:var(--sc-text)!important;text-shadow:none!important}
+ label,th,.sb-head,.sc-eyebrow,.wl-h,.lp-sublabel{font-family:var(--sc-mono)!important;font-size:.7rem!important;font-weight:500!important;letter-spacing:.10em!important;text-transform:uppercase;color:var(--sc-dim)!important;text-shadow:none!important}
+ .wl-h,.sc-eyebrow{color:var(--sc-volt)!important;font-size:.76rem!important}
+ .sub,.wg-d,.wl-status,.wl-dq-note,.app-footer{color:var(--sc-dim)!important;text-shadow:none!important}
+ .lp-n,#lpPeserta,[data-count],td.km,td.num{font-variant-numeric:tabular-nums}
+
+ /* Scroll progress bar */
+ .scroll-progress-bar{height:3px!important;background:linear-gradient(90deg,var(--sc-olive),var(--sc-volt-dim),var(--sc-volt))!important;box-shadow:0 0 10px rgba(215,232,129,.45)!important}
+
+ /* Left Sidebar Rail matching Dashboard Admin (.sc-menu, 262px, radius 30px) */
+ html[data-theme] .sc-sb{
+  position:fixed!important;left:14px!important;top:14px!important;bottom:14px!important;width:262px!important;
+  z-index:10010!important;padding:20px 12px 24px!important;
+  background:var(--sc-rail)!important;border:1px solid var(--sc-border)!important;border-radius:30px!important;
+  box-shadow:var(--shadow)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  --ink:var(--sc-text);--ink-light:var(--sc-text);--muted:var(--sc-dim);--coral:var(--sc-volt);--coral-dark:var(--sc-volt);--coral-soft:var(--sc-surface-hover);--card:var(--sc-rail);--slate2:rgba(236,237,226,.04);--line:var(--sc-border);
+  transform:translateX(-115%);transition:transform .35s var(--sc-ease)
+ }
+ html[data-theme] .sc-sb.open{transform:none!important}
+ .sc-sb-brand{display:flex;align-items:center;gap:11px;padding:4px 12px 16px;margin-bottom:10px;border-bottom:1px solid var(--sc-border)}
+ .sc-sb-brand svg{width:28px;height:28px;flex-shrink:0}
+ .sc-sb-brand b{display:block;font-family:var(--sc-sans);font-size:1rem;font-weight:700;font-stretch:116%;color:var(--sc-text);line-height:1.15}
+ .sc-sb-brand span{display:block;font-family:var(--sc-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--sc-volt);margin-top:2px}
+ .sc-sb .sb-head{padding:6px 12px 8px!important;color:var(--sc-volt)!important;text-shadow:none!important}
+ .sc-sb .acc{border-radius:16px!important;margin-bottom:6px;border:1px solid transparent!important;box-shadow:none!important;background:transparent!important}
+ .sc-sb .acc.open{background:rgba(236,237,226,.03)!important;border-color:var(--sc-border)!important;box-shadow:none!important}
+ html[data-theme="light"] .sc-sb .acc.open{background:rgba(20,24,18,.03)!important}
+ .sc-sb .acc-h{min-height:44px;padding:10px 12px!important;border-radius:14px!important;font-family:var(--sc-sans)!important;font-size:.9rem!important;font-weight:600!important;color:var(--sc-text)!important;text-shadow:none!important;display:flex;align-items:center;gap:10px}
+ .sc-sb .acc-h:hover{background:var(--sc-surface-hover)!important;color:var(--sc-volt)!important}
+ .sc-sb .acc.cur>.acc-h{color:var(--sc-volt)!important;text-shadow:none!important}
+ .sc-sb .acc-h .sb-num{font-family:var(--sc-mono);font-size:11px;letter-spacing:.1em;color:var(--sc-volt);flex-shrink:0;width:22px}
+ .sc-sb .acc-h .ai{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--sc-dim);flex-shrink:0}
+ .sc-sb .acc.cur>.acc-h .ai,.sc-sb .acc-h:hover .ai{color:var(--sc-volt)}
+ .sc-sb .acc-h .ar{border-color:var(--sc-dim)!important}
+ .sc-sb .acc-b button,.sc-sb .acc-b a{min-height:42px;display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px!important;border-radius:12px!important;border-left:0!important;font-family:var(--sc-sans)!important;font-size:.84rem!important;font-weight:500!important;color:var(--sc-dim)!important;text-shadow:none!important;transition:background .2s,color .2s,transform .2s}
+ .sc-sb .acc-b button::after,.sc-sb .acc-b a::after{content:"\2192";font-size:14px;color:var(--sc-volt);opacity:0;transform:translateX(-6px);transition:opacity .2s,transform .2s}
+ .sc-sb .acc-b button:hover,.sc-sb .acc-b a:hover{background:var(--sc-surface-hover)!important;color:var(--sc-text)!important;padding-left:14px!important}
+ .sc-sb .acc-b button:hover::after,.sc-sb .acc-b a:hover::after,.sc-sb .acc-b button.cur::after{opacity:1;transform:none}
+ .sc-sb .acc-b button.cur{background:var(--sc-surface-hover)!important;color:var(--sc-volt)!important;font-weight:600!important;box-shadow:inset 3px 0 0 var(--sc-volt)!important}
+ #sbOverlay{background:rgba(0,0,0,.62)!important;z-index:10005!important}
+
+ /* Top Bar matching Dashboard Admin (.mk2-bar) */
+ html[data-theme] header.site-header{
+  position:sticky!important;top:10px!important;left:auto!important;right:auto!important;width:auto!important;
+  margin:10px 24px 0!important;padding:10px 16px!important;
+  border-radius:999px!important;background:rgba(16,16,16,.88)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;
+  border:1px solid var(--sc-border)!important;box-shadow:0 12px 32px rgba(0,0,0,.35)!important;z-index:9990
+ }
+ html[data-theme="light"] header.site-header{background:rgba(255,255,255,.92)!important;box-shadow:0 10px 28px rgba(20,24,18,.08)!important}
+ /* Desktop offset matching Dashboard Admin (292px) — placed after base header rule */
+ @media(min-width:1100px){
+  body{padding-left:0!important}
+  html[data-theme] body.sb-on header.site-header{margin:10px 24px 0 292px!important;width:auto!important;left:auto!important;right:auto!important}
+  html[data-theme] body.sb-on #atas,
+  html[data-theme] body.sb-on main.wrap,
+  html[data-theme] body.sb-on footer.app-footer{margin-left:292px!important;margin-right:24px!important;width:auto!important;max-width:none!important}
+  html[data-theme] body.sb-on header.site-header .brand-logo,
+  html[data-theme] body.sb-on header.site-header .brand>div:has(.brand-name){display:none!important}
+ }
+ @media(max-width:1099px){
+  html[data-theme] .sc-sb{top:10px!important;bottom:10px!important;left:10px!important;max-width:calc(100vw - 20px)}
+ }
+ header.site-header .wrap.brand{max-width:none!important;width:100%!important;gap:10px!important;flex-wrap:nowrap!important}
+ header.site-header .scroll-progress-bar{border-radius:999px;left:24px;right:auto;max-width:calc(100% - 48px);height:2px!important}
+ header.site-header .brand-logo{width:36px!important;height:36px!important;filter:none!important}
+ header.site-header .brand-name{font-size:1.05rem!important;font-weight:700!important;line-height:1.1;white-space:nowrap}
+ header.site-header .brand-name span{display:block;font-family:var(--sc-mono)!important;font-size:.62rem!important;font-weight:500!important;letter-spacing:.10em;text-transform:uppercase;color:var(--sc-volt)!important}
+
+ /* Header controls: 44x44px touch targets & search pill (.mk2-search / .mk2-ic) */
+ header.site-header .sb-toggle{width:44px!important;height:44px!important;border-radius:50%!important;background:var(--sc-surface-2)!important;border:1px solid var(--sc-border)!important;box-shadow:none!important;padding:0 12px!important}
+ header.site-header .sb-toggle:hover{border-color:var(--sc-volt)!important}
+ header.site-header .sb-toggle span{background:var(--sc-text)!important;height:2px}
+ .sc-search{flex:1 1 380px;max-width:560px;min-width:220px;display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:999px;background:var(--sc-surface-2);border:1px solid var(--sc-border);margin-right:auto;font-family:var(--sc-sans)!important;font-size:.88rem!important;text-transform:none!important;letter-spacing:0!important;transition:border-color .2s,box-shadow .2s}
+ .sc-search:focus-within{border-color:var(--sc-volt);box-shadow:0 0 0 3px rgba(215,232,129,.18)}
+ .sc-search svg{width:16px;height:16px;color:var(--sc-dim);flex-shrink:0}
+ html[data-theme] .sc-search input#empSearch{all:unset!important;flex:1!important;width:100%!important;min-width:0!important;min-height:0!important;height:100%!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;color:var(--sc-text)!important;font-family:var(--sc-sans)!important;font-size:.88rem!important;line-height:1.4!important;text-transform:none!important;letter-spacing:0!important}
+ html[data-theme] .sc-search input#empSearch::placeholder{color:var(--sc-faint)!important;text-transform:none!important;letter-spacing:0!important;opacity:1!important}
+
+ /* Top Nav pills (high specificity to override #neonCss3, high WCAG contrast) */
+ .lp-nav.mb-bar{margin-left:4px!important;margin-right:0!important;gap:6px!important}
+ html[data-theme] header.site-header .lp-nav>button,
+ html[data-theme] header.site-header .mb-dd>button{
+  min-height:42px;padding:0 16px!important;border-radius:999px!important;
+  background:var(--sc-surface-2)!important;color:var(--sc-text)!important;border:1px solid var(--sc-border)!important;
+  box-shadow:none!important;font-family:var(--sc-sans)!important;font-size:.83rem!important;font-weight:600!important;
+  text-shadow:none!important;display:inline-flex;align-items:center;gap:7px
+ }
+ html[data-theme] header.site-header .lp-nav>button:hover,
+ html[data-theme] header.site-header .mb-dd>button:hover{
+  color:var(--sc-volt)!important;border-color:var(--sc-border-strong)!important;background:var(--sc-surface-hover)!important;transform:none!important
+ }
+ html[data-theme] header.site-header .lp-nav>button.on,
+ html[data-theme] header.site-header .lp-nav>button.on:hover,
+ html[data-theme] header.site-header .mb-dd>button.on,
+ html[data-theme] header.site-header .mb-dd>button.on:hover{
+  background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;border-color:var(--sc-volt)!important;
+  box-shadow:0 6px 20px rgba(215,232,129,.24)!important;font-weight:700!important;text-shadow:none!important
+ }
+ html[data-theme] header.site-header .lp-nav svg{width:16px;height:16px;flex-shrink:0;stroke:currentColor}
+ .mb-menu{background:var(--sc-rail)!important;border:1px solid var(--sc-border)!important;border-radius:18px!important;box-shadow:var(--shadow)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ .lp-nav .mb-menu button{min-height:42px;display:flex!important;align-items:center;gap:8px;color:var(--sc-dim)!important;font-family:var(--sc-sans)!important;font-size:.84rem!important;font-weight:500!important}
+ .lp-nav .mb-menu button:hover,.lp-nav .mb-menu button.cur{background:var(--sc-surface-hover)!important;color:var(--sc-volt)!important}
+
+ /* Theme toggle & Admin link pill */
+ header.site-header .theme-toggle{
+  position:static!important;transform:none!important;min-height:44px;padding:0 14px!important;border-radius:999px!important;
+  background:var(--sc-surface-2)!important;color:var(--sc-text)!important;border:1px solid var(--sc-border)!important;box-shadow:none!important;
+  font-family:var(--sc-sans)!important;font-size:.82rem!important;font-weight:600!important;display:inline-flex;align-items:center;gap:7px
+ }
+ header.site-header .theme-toggle:hover{border-color:var(--sc-volt)!important;color:var(--sc-volt)!important;transform:none!important}
+ .sc-admin-pill{display:inline-flex!important;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;background:rgba(215,232,129,.12);border:1px solid var(--sc-border-strong);color:var(--sc-volt)!important;font-family:var(--sc-sans);font-size:.82rem;font-weight:600;text-decoration:none;white-space:nowrap;transition:background .2s,border-color .2s}
+ html[data-theme="light"] .sc-admin-pill{background:var(--sc-surface-hover)}
+ .sc-admin-pill:hover{background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;border-color:var(--sc-volt)!important}
+ .sc-admin-pill svg{width:14px;height:14px;flex-shrink:0}
+ html[data-theme] header.site-header a.sc-admin-pill[href="/dashboard.html"]{display:inline-flex!important}
+ html[data-theme] header.site-header .brand-logo{filter:none!important}
+ .scroll-progress-bar{background:linear-gradient(90deg,var(--sc-volt-dim),var(--sc-volt))!important;box-shadow:none!important;height:3px!important}
+
+ @media(max-width:1360px){.sc-search{flex:1 1 260px;min-width:180px}.theme-toggle .tl{display:none}}
+ @media(max-width:960px){.sc-search{display:none!important}}
+ @media(max-width:700px){
+  html[data-theme] header.site-header{margin:8px 12px 0!important;padding:8px 12px!important;top:8px!important}
+  header.site-header .wrap.brand{gap:8px!important;justify-content:space-between}
+  header.site-header .sb-toggle{width:40px!important;height:40px!important;padding:0 10px!important}
+  header.site-header .brand-logo{width:32px!important;height:32px!important}
+  header.site-header .brand-name{font-size:.95rem!important}
+  header.site-header .brand-name span{display:none!important}
+  header.site-header .theme-toggle{min-height:40px!important;padding:0 11px!important;margin-left:auto!important}
+  html[data-theme] header.site-header a.sc-admin-pill[href="/dashboard.html"]{min-height:40px!important;padding:0 12px!important}
+  html[data-theme] header.site-header a.sc-admin-pill[href="/dashboard.html"] span{display:none}
+ }
+
+ /* Hero Section matching Dashboard Admin (.mk2-hero + Bento Grid) */
+ #atas.lp-hero{padding:26px 0 10px!important;margin:0 24px!important;background:transparent!important;position:relative;z-index:2}
+ #atas .lp-in{max-width:none!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:22px!important;padding:0!important}
+ .sc-hero-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+ .sc-hero-head h2{margin:6px 0 0;font-size:clamp(1.9rem,4vw,3.3rem)!important;font-weight:650!important;font-stretch:118%;line-height:1.03;letter-spacing:-.035em!important;color:var(--sc-text)!important}
+ .sc-hero-head p{margin:8px 0 0;color:var(--sc-dim);font-size:.95rem;max-width:52ch}
+ .sc-hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .sc-volt-cta{display:inline-flex!important;align-items:center;gap:14px;min-height:46px;padding:0 20px 0 7px!important;border:0!important;border-radius:999px!important;background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;font-family:var(--sc-sans)!important;font-weight:700!important;font-size:.9rem!important;box-shadow:0 10px 30px rgba(163,192,116,.24)!important;transition:transform .2s var(--sc-ease),filter .2s}
+ .sc-volt-cta:hover{transform:translateY(-2px);filter:brightness(1.06)}
+ .sc-volt-cta .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--sc-volt-ink);color:var(--sc-volt)}
+ .sc-volt-cta svg{width:16px;height:16px}
+
+ /* Bento Grid Cards (#wgCards + Quick Modules) matching .mk-hc */
+ #atas .lp-visual{width:100%}
+ #atas .lp-visual .wg{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px!important;max-width:none!important;margin:0!important}
+ html[data-theme] .wg-card{
+  position:relative;overflow:hidden;min-height:184px;
+  padding:22px 24px!important;border-radius:30px!important;
+  background:var(--sc-surface)!important;border:1px solid var(--sc-border)!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background-image:radial-gradient(380px circle at var(--mx,-999px) var(--my,-999px),rgba(215,232,129,.11),transparent 65%)!important;
+  transition:transform .32s var(--sc-ease),box-shadow .32s var(--sc-ease),border-color .32s!important
+ }
+ html[data-theme] .wg-card::before{display:none!important}
+ html[data-theme] .wg-card:hover,html[data-theme] .wg-card.on{
+  transform:translateY(-4px)!important;
+  background-color:#1b1e16!important;
+  border-color:var(--sc-border-strong)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.42),0 0 0 1px rgba(215,232,129,.22)!important
+ }
+ html[data-theme="light"] .wg-card:hover,html[data-theme="light"] .wg-card.on{
+  background-color:#eef2e3!important;
+  box-shadow:0 14px 32px rgba(20,24,18,.12),0 0 0 1px rgba(79,104,46,.22)!important
+ }
+ .wg-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+ .wg-meta{display:flex;align-items:center;gap:10px}
+ .wg-num{font-family:var(--sc-mono);font-size:11px;font-weight:500;letter-spacing:.12em;color:var(--sc-volt)}
+ .wg-ic{display:grid!important;place-items:center;width:44px!important;height:44px!important;border-radius:14px;background:var(--sc-surface-2);border:1px solid var(--sc-border);color:var(--sc-volt);margin:0!important;font-size:0!important;transition:transform .3s var(--sc-ease),background .25s,color .25s}
+ .wg-ic svg{width:21px;height:21px}
+ .wg-card:hover .wg-ic,.wg-card.on .wg-ic{transform:scale(1.06)!important;background:var(--sc-volt);color:var(--sc-volt-ink);border-color:var(--sc-volt)}
+ .wg-arrow{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--sc-surface-2);color:var(--sc-volt);font-size:16px;transition:background .25s,color .25s,transform .25s}
+ .wg-card:hover .wg-arrow,.wg-card.on .wg-arrow{background:var(--sc-volt);color:var(--sc-volt-ink);transform:translate(2px,-2px)}
+ .wg-t{font-size:1.12rem!important;font-weight:650!important;margin:0 0 6px!important}
+ .wg-d{font-size:.86rem!important;line-height:1.48!important;color:var(--sc-dim)!important}
+ .wg-go{margin-top:14px!important;font-family:var(--sc-mono);font-size:.72rem!important;letter-spacing:.08em;text-transform:uppercase;color:var(--sc-volt)!important;opacity:.85!important;transform:none!important}
+
+ /* Quick Module Bento Strip (P3K & Fatigue) */
+ .sc-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .sc-quick-card{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;padding:18px 22px;border-radius:24px;background:var(--sc-surface);border:1px solid var(--sc-border);color:var(--sc-text);font-family:var(--sc-sans);transition:transform .28s var(--sc-ease),border-color .28s,box-shadow .28s}
+ .sc-quick-card:hover{transform:translateY(-3px);border-color:var(--sc-border-strong);box-shadow:0 14px 32px rgba(0,0,0,.35)}
+ .sc-quick-l{display:flex;align-items:center;gap:14px;min-width:0}
+ .sc-quick-ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--sc-surface-2);border:1px solid var(--sc-border);color:var(--sc-volt);flex-shrink:0}
+ .sc-quick-ic svg{width:20px;height:20px}
+ .sc-quick-card b{display:block;font-size:.98rem;font-weight:650;color:var(--sc-text)}
+ .sc-quick-card span{display:block;font-size:.82rem;color:var(--sc-dim);margin-top:2px}
+ .sc-quick-card .wg-arrow{flex-shrink:0}
+
+ @media(max-width:1000px){#atas .lp-visual .wg{grid-template-columns:1fr!important}.sc-quick-grid{grid-template-columns:1fr}}
+ @media(max-width:700px){
+  #atas.lp-hero{margin:0 12px!important;padding:18px 0 8px!important}
+  .sc-hero-head{gap:14px}
+  .sc-hero-actions{width:100%}
+  .sc-volt-cta{width:100%;justify-content:center}
+  html[data-theme] .wg-card{min-height:0!important;padding:18px 20px!important;border-radius:24px!important}
+  .wg-top{margin-bottom:12px}
+  .wg-ic,.sc-quick-ic{width:40px!important;height:40px!important;border-radius:12px!important}
+  .wg-arrow{width:34px;height:34px}
+  .sc-quick-card{padding:16px 18px;border-radius:22px}
+ }
+
+ /* Main area & Module Panels matching ldAppCss */
+ main.wrap{position:relative;z-index:2;max-width:none!important;margin:12px 24px 0!important;padding:0 0 96px!important}
+ @media(max-width:700px){main.wrap{margin:8px 12px 0!important;padding-bottom:104px!important}}
+
+ /* Back button bar (.wg-back) */
+ body.wg-open .wg-back{top:74px!important;margin:4px 0 18px!important}
+ .wg-back button{min-height:44px;padding:0 18px!important;border-radius:999px!important;background:var(--sc-surface-2)!important;border:1px solid var(--sc-border-strong)!important;color:var(--sc-volt)!important;box-shadow:none!important;font-family:var(--sc-sans)!important;font-weight:600!important;display:inline-flex;align-items:center;gap:8px}
+ .wg-back button:hover{background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important}
+ .wg-back b{color:var(--sc-text)!important;text-shadow:none!important;font-family:var(--sc-sans);font-size:1.05rem}
+
+ /* P3K Subnav matching .mk3-sub (scrolls naturally, not frozen on scroll) */
+ html[data-theme] .lp-subnav,
+ html[data-theme] .lp-subnav.show{
+  position:static!important;top:auto!important;
+  --ink:var(--sc-text);--muted:var(--sc-dim);--coral-dark:var(--sc-volt);--coral-soft:var(--sc-surface-hover);--card:var(--sc-surface-2);--line:var(--sc-border);--line2:var(--sc-border-strong);--neon:var(--sc-volt);--neon-glow:none;
+  background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  padding:0!important;margin:0 0 18px!important;gap:8px!important
+ }
+ html[data-theme] .lp-subnav .lp-sublabel{display:inline-flex;align-items:center;padding:0 10px 0 4px;color:var(--sc-volt)!important;text-shadow:none!important;white-space:nowrap}
+ html[data-theme] .lp-subnav button{
+  min-height:44px;padding:0 18px!important;border-radius:999px!important;
+  background:var(--sc-surface-2)!important;border:1px solid var(--sc-border)!important;
+  color:var(--sc-dim)!important;font-family:var(--sc-sans)!important;font-size:.85rem!important;font-weight:600!important;box-shadow:none!important
+ }
+ html[data-theme] .lp-subnav button:hover{border-color:var(--sc-volt)!important;color:var(--sc-text)!important}
+ html[data-theme] .lp-subnav button.on{background:var(--sc-volt)!important;border-color:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;font-weight:700!important}
+ @media(max-width:700px){
+  html[data-theme] .lp-subnav.show,html[data-theme] .lp-subnav{flex-wrap:wrap!important;overflow-x:visible!important;gap:6px!important;margin:0 0 12px!important}
+  html[data-theme] .lp-subnav .lp-sublabel{flex:1 0 100%;padding:0 2px!important;font-size:.68rem!important;letter-spacing:.12em;line-height:1.1;margin-bottom:2px}
+  html[data-theme] .lp-subnav button{min-height:36px;padding:0 13px!important;font-size:.79rem!important;white-space:nowrap}
+ }
+
+ /* Mobile bottom dock & tabs matching Dashboard Admin (zero blue border/glow) */
+ html[data-theme] .tabs{
+  --ink-light:var(--sc-dim);--coral-dark:var(--sc-volt);--coral-soft:var(--sc-surface-hover);--neon:transparent;--neon-glow:none;
+  background:var(--sc-rail)!important;border:1px solid var(--sc-border)!important;box-shadow:0 16px 40px rgba(0,0,0,.45)!important
+ }
+ html[data-theme] .tab{border:0!important;text-shadow:none!important;color:var(--sc-dim)!important;font-family:var(--sc-sans)!important;box-shadow:none!important}
+ html[data-theme] .tab:hover{color:var(--sc-text)!important}
+ html[data-theme] .tab.active,html[data-theme] .tab[aria-selected="true"]{
+  background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;border:0!important;box-shadow:none!important;text-shadow:none!important;font-weight:700!important
+ }
+ html[data-theme] .tab.active:focus-visible,html[data-theme] .tab[aria-selected="true"]:focus-visible{outline:2px solid var(--sc-text)!important;outline-offset:2px}
+ @media(max-width:700px){
+  html[data-theme] .tabs{
+   left:10px!important;right:10px!important;bottom:10px!important;border-radius:999px!important;
+   background:var(--sc-rail)!important;border:1px solid var(--sc-border)!important;
+   box-shadow:0 16px 40px rgba(0,0,0,.5)!important;padding:6px!important
+  }
+  html[data-theme] .tab{min-height:46px;border-radius:999px!important}
+ }
+
+ /* Panels, Cards, Modals, Inputs, Tables matching Dashboard Admin (override #neonCss local cyan tokens) */
+ html[data-theme] :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(.panel,.p3-card),
+ html[data-theme] .modal{
+  --ink:var(--sc-text);--ink-light:var(--sc-text);--muted:var(--sc-dim);
+  --coral-dark:var(--sc-volt);--coral-soft:rgba(215,232,129,.12);--coral-line:var(--sc-border-strong);
+  --card:var(--sc-surface-2);--slate2:var(--sc-surface-2);
+  --line:var(--sc-border);--line2:rgba(236,237,226,.22);
+  --blue:var(--sc-volt);--blue2:rgba(215,232,129,.14);
+  --neon:var(--sc-volt);--neon-glow:none;
+  background:var(--sc-surface)!important;border:1px solid var(--sc-border)!important;border-radius:26px!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:var(--sc-text)!important
+ }
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(.panel,.p3-card),
+ html[data-theme="light"] .modal{
+  --line2:rgba(28,36,20,.24);--coral-soft:rgba(82,110,43,.10);--blue2:rgba(82,110,43,.12)
+ }
+ html[data-theme] :is(#wellness,#usage,#inspection,#refill,#fatigue) .panel::before{display:none!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(.wl-cat,.table-wrap,.sig-box,.legend span,.wl-dq,.box-banner,.filter-bar,.detail-meta,.lock-gate,.wl-kpi div){
+  background:var(--sc-surface-2)!important;border:1px solid var(--sc-border)!important;border-radius:18px!important;box-shadow:none!important;color:var(--sc-text)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) .wl-kpi b{color:var(--sc-volt)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) .section-divider,#fatigue .section-divider{border-top:1px dashed var(--sc-border-strong)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(h2,h3,h4,label,.sub,p,b,span,small,div){text-shadow:none!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) .badge,
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) .badge-u{background:var(--sc-surface-hover)!important;color:var(--sc-volt)!important;border:1px solid var(--sc-border-strong)!important;text-shadow:none!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) input[type="checkbox"],
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) input[type="radio"]{accent-color:var(--sc-volt)}
+ @media(max-width:700px){
+  html[data-theme] :is(#wellness,#usage,#inspection,#refill,#fatigue) .panel{padding:18px 16px!important;border-radius:22px!important}
+  html[data-theme] :is(#wellness,#usage,#inspection,#refill,#fatigue) .panel>h2{font-size:1.22rem!important;line-height:1.25!important}
+  .co-logo{float:none!important;display:block!important;height:36px!important;max-width:160px!important;margin:0 0 12px 0!important}
+ }
+
+ /* KPI Cards matching Dashboard Admin (obsidian surface + semantic top accent, no blue) */
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card{
+  position:relative;overflow:hidden;background:var(--sc-surface-2)!important;
+  border:1px solid var(--sc-border)!important;border-top:3px solid var(--sc-volt-dim)!important;
+  border-radius:20px!important;box-shadow:none!important;color:var(--sc-text)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card .kpi-label{
+  font-family:var(--sc-mono)!important;font-size:.68rem!important;letter-spacing:.1em;color:var(--sc-dim)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card .kpi-val{
+  font-family:var(--sc-sans)!important;font-variant-numeric:tabular-nums;color:var(--sc-text)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.good{border-top-color:#22c55e!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.good .kpi-val{color:#86efac!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.bad{border-top-color:#ef4444!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.bad .kpi-val{color:#fca5a5!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.warn{border-top-color:#f59e0b!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.warn .kpi-val{color:#fcd34d!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.info{border-top-color:var(--sc-volt)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.info .kpi-val{color:var(--sc-volt)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.na{border-top-color:var(--sc-border-strong)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.na .kpi-val{color:var(--sc-dim)!important}
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.good .kpi-val{color:#15803d!important}
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.bad .kpi-val{color:#b91c1c!important}
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.warn .kpi-val{color:#92400e!important}
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue,.wrap) .kpi-card.info .kpi-val{color:var(--sc-volt)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(input,select,textarea){
+  min-height:44px;background:rgba(255,255,255,.05)!important;color:var(--sc-text)!important;
+  border:1px solid rgba(236,237,226,.22)!important;border-radius:12px!important;font-family:var(--sc-sans)!important;font-size:15px!important
+ }
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(input,select,textarea){background:#FFFFFF!important;border-color:rgba(28,36,20,.22)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(input,select,textarea):hover{border-color:var(--sc-border-strong)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(input,select,textarea):focus{
+  border-color:var(--sc-volt)!important;box-shadow:0 0 0 3px rgba(215,232,129,.22)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) :is(input,textarea)::placeholder{color:var(--sc-faint)!important;opacity:1}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) option{background:var(--sc-rail);color:var(--sc-text)}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) th{background:transparent!important;border-bottom:1px solid var(--sc-border-strong)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) td{color:var(--sc-text)!important;border-bottom:1px solid var(--sc-border)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) tbody tr:nth-child(even) td{background:rgba(255,255,255,.02)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue) tr:hover td{background:var(--sc-surface-hover)!important}
+ #ftSymptomsGrid label{min-height:46px;background:var(--sc-surface-2)!important;border:1px solid var(--sc-border)!important;border-radius:14px!important;color:var(--sc-text)!important;font-family:var(--sc-sans)!important;font-size:14px!important;text-transform:none!important;letter-spacing:0!important}
+ #ftSymptomsGrid label:hover,#ftSymptomsGrid label:has(input:checked){border-color:var(--sc-volt)!important;background:var(--sc-surface-hover)!important}
+ #ftSymptomsGrid input[type=checkbox]{accent-color:var(--sc-volt)!important}
+
+ /* Buttons matching Dashboard Admin (override #neonCss4 plain .btn & .btn.blue) */
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn{
+  min-height:44px;padding:10px 20px!important;border-radius:999px!important;
+  background:var(--sc-surface-2)!important;color:var(--sc-text)!important;border:1px solid var(--sc-border-strong)!important;
+  font-family:var(--sc-sans)!important;font-size:.86rem!important;font-weight:700!important;box-shadow:none!important;text-shadow:none!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn:hover{
+  background:var(--sc-surface-hover)!important;border-color:var(--sc-volt)!important;color:var(--sc-volt)!important;box-shadow:none!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) button.btn.sm{min-height:36px;padding:6px 14px!important;font-size:.78rem!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.primary,
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.primary:hover{
+  background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;border:0!important;box-shadow:0 8px 24px rgba(163,192,116,.24)!important;animation:none!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.blue,
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.blue:hover{
+  background:var(--sc-text)!important;color:var(--sc-bg)!important;border:0!important;box-shadow:none!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.outline{
+  background:transparent!important;color:var(--sc-text)!important;border:1px solid var(--sc-border-strong)!important
+ }
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.outline:hover{border-color:var(--sc-volt)!important;color:var(--sc-volt)!important;background:var(--sc-surface-hover)!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.danger{
+  background:rgba(239,68,68,.18)!important;color:#fecaca!important;border:1px solid rgba(239,68,68,.45)!important;box-shadow:none!important
+ }
+ html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.danger{background:#dc2626!important;color:#fff!important}
+ :is(#wellness,#usage,#inspection,#refill,#fatigue,.modal) .btn.danger:hover{background:#dc2626!important;color:#fff!important}
+ .btn::after,.lp-btn::after,.lp-nav>button::after,.mb-dd>button::after,.mb-link::after,.lp-subnav button::after{display:none!important}
+
+ /* Klasemen table */
+ .wl-klas{color:var(--sc-text)!important}
+ .wl-klas thead th{color:var(--sc-volt)!important;border-bottom:1px solid var(--sc-border-strong)!important}
+ .wl-klas tr.grp th{color:var(--sc-volt)!important;border-bottom:1px solid var(--sc-border)!important;text-shadow:none!important}
+ .wl-klas td{border-bottom:1px dashed var(--sc-border)!important}
+ .wl-klas tr.r1 td{background:var(--sc-surface-hover)!important}
+ .wl-klas tr.empty td,.wl-klas-note{color:var(--sc-dim)!important}
+
+ /* Alerts / Info / Note (olive-volt theme, no blue tint) */
+ .info-box,:is(#wellness,#usage,#inspection,#refill,#fatigue) .info-box{background:rgba(215,232,129,.08)!important;border:1px solid var(--sc-border-strong)!important;color:var(--sc-text)!important;border-radius:14px!important}
+ .note,:is(#wellness,#usage,#inspection,#refill,#fatigue) .note{background:rgba(245,158,11,.12)!important;border:1px solid rgba(245,158,11,.35)!important;color:#fef3c7!important;border-radius:14px!important}
+ .success-box,:is(#wellness,#usage,#inspection,#refill,#fatigue) .success-box{background:rgba(34,197,94,.12)!important;border:1px solid rgba(34,197,94,.35)!important;color:#dcfce7!important;border-radius:14px!important}
+ html[data-theme="light"] .info-box,html[data-theme="light"] :is(#wellness,#usage,#inspection,#refill,#fatigue) .info-box{background:#eef3e2!important;color:#232c19!important}
+ html[data-theme="light"] .note{background:#fffbeb!important;color:#78350f!important}
+ html[data-theme="light"] .success-box{background:#ecfdf5!important;color:#065f46!important}
+
+ /* Send FAB matching Volt pill */
+ #sendFab.send-fab{
+  display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 18px!important;
+  border-radius:999px!important;border:1px solid var(--sc-border-strong)!important;
+  background:var(--sc-rail)!important;color:var(--sc-volt)!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.45)!important;font-family:var(--sc-sans)!important;font-weight:700!important;font-size:.85rem!important;animation:none!important
+ }
+ #sendFab.send-fab:hover{background:var(--sc-volt)!important;color:var(--sc-volt-ink)!important;border-color:var(--sc-volt)!important}
+ #sendFab svg{width:16px;height:16px;flex-shrink:0}
+ @media(max-width:700px){#sendFab.send-fab{bottom:78px!important;right:12px!important}}
+
+ /* Toast */
+ .toast{background:var(--sc-rail)!important;color:var(--sc-text)!important;border:1px solid var(--sc-border)!important;border-left:4px solid var(--sc-volt)!important}
+ .toast.warn{border-left-color:#f59e0b!important}
+
+ /* Signature canvas stays white for crisp legibility */
+ canvas.sig-canvas,canvas.sig-canvas-sm{background:#fff!important;border-color:var(--sc-border-strong)!important}
+
+ @media(prefers-reduced-motion:reduce){
+  #welcome .wc-logo{animation:none!important}
+  .wg-card,.sc-quick-card,.btn,.wg-ic,.wg-arrow{transition:none!important;transform:none!important}
+ }
+@media print{.sc-ambient,.sc-skip{display:none!important}}
+</style>
 </head>
 <body>
+<a class="sc-skip no-print" href="#mainContent">Lewati ke konten utama</a>
 <div id="welcome" role="presentation" aria-hidden="true"><div class="wc-in">
- <svg class="wc-logo" viewBox="0 0 48 56" aria-hidden="true"><defs><linearGradient id="wcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7be3ff"/><stop offset="100%" stop-color="#1d6fe0"/></linearGradient></defs><path d="M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z" fill="url(#wcg)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="11" width="6" height="18" rx="1.5" fill="#fff"/><rect x="15" y="17" width="18" height="6" rx="1.5" fill="#fff"/><polyline points="12,38 19,38 22,33 26,43 29,38 36,38" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <svg class="wc-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#ECEDE2" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 4.712"/><circle cx="12" cy="12" r="2.8" fill="#A3C074"/></svg>
  <div class="wc-title"><span style="--i:0">S</span><span style="--i:1">a</span><span style="--i:2">f</span><span style="--i:3">e</span><span style="--i:4">C</span><span style="--i:5">o</span><span style="--i:6">r</span><span style="--i:7">e</span><span style="--i:8">&nbsp;</span><span style="--i:9">O</span><span style="--i:10">H</span></div>
  <div class="wc-sub">Occupational Health</div>
  <div class="wc-bar"><i></i></div>
 </div></div>
 <script>(function(){var d=document,w=d.getElementById('welcome'),h=d.documentElement;if(!w)return;h.classList.add('wc-lock');
 function done(){w.classList.add('out');setTimeout(function(){h.classList.remove('wc-lock');w.remove()},850)}
-var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t);done()})})();</script>
+var t=setTimeout(done,1400);w.addEventListener('click',function(){clearTimeout(t);done()})})();</script>
+<div class="sc-ambient no-print" aria-hidden="true">
+ <div class="sc-ambient-glow"></div>
+ <div class="sc-ambient-dots"></div>
+</div>
 <div class="px-bg no-print" aria-hidden="true">
  <div class="bm bm1" data-g=".5" data-dx="6" data-dy="10"></div>
  <div class="bm bm2" data-g=".7" data-dx="-8" data-dy="-6"></div>
@@ -1376,30 +1884,34 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
 
 <div id="sbOverlay" class="no-print"></div>
 <aside id="scSidebar" class="sc-sb no-print" aria-label="Sidebar modul">
- <div class="sb-head">Semua Modul</div>
- <div class="acc open"><button type="button" class="acc-h" aria-expanded="true"><span class="ai">🏃</span>Wellness Program<span class="ar" aria-hidden="true"></span></button>
+ <div class="sc-sb-brand">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 4.712"/><circle cx="12" cy="12" r="2.8" fill="#A3C074"/></svg>
+  <div><b>SafeCore</b><span>Portal Karyawan</span></div>
+ </div>
+ <div class="sb-head">SafeCore · Program</div>
+ <div class="acc open"><button type="button" class="acc-h" aria-expanded="true"><span class="sb-num">01</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a1 1 0 1 0 2 0 1 1 0 0 0-2 0"/><path d="m7 21 3-4 2-4"/><path d="m17 21-2-4-3-2 2-4 3 1"/><path d="M7 10h4l2-3"/></svg></span>Wellness Program<span class="ar" aria-hidden="true"></span></button>
   <div class="acc-b"><div>
-   <button type="button" data-mod="wellness" data-anchor="wlPub">🏆 Pemenang per Kategori</button>
-   <button type="button" data-mod="wellness" data-anchor="wl-daftar">📝 Pendaftaran Peserta</button>
-   <button type="button" data-mod="wellness" data-anchor="wl-laporan">👟 Laporan Aktivitas</button>
+   <button type="button" data-mod="wellness" data-anchor="wlPub">Pemenang per Kategori</button>
+   <button type="button" data-mod="wellness" data-anchor="wl-daftar">Pendaftaran Peserta</button>
+   <button type="button" data-mod="wellness" data-anchor="wl-laporan">Laporan Aktivitas</button>
   </div></div></div>
- <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="ai">🩹</span>P3K<span class="ar" aria-hidden="true"></span></button>
+ <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">02</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span>Kotak P3K<span class="ar" aria-hidden="true"></span></button>
   <div class="acc-b"><div>
-   <button type="button" data-mod="usage">📝 Lembar Penggunaan</button>
-   <button type="button" data-mod="inspection">✅ Checklist Inspeksi</button>
-   <button type="button" data-mod="refill">📦 Permintaan Isi Ulang</button>
+   <button type="button" data-mod="usage">Lembar Penggunaan</button>
+   <button type="button" data-mod="inspection">Checklist Inspeksi</button>
+   <button type="button" data-mod="refill">Permintaan Isi Ulang</button>
   </div></div></div>
- <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="ai">😴</span>Risiko Kelelahan<span class="ar" aria-hidden="true"></span></button>
+ <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">03</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>Risiko Kelelahan<span class="ar" aria-hidden="true"></span></button>
   <div class="acc-b"><div>
-   <button type="button" data-mod="fatigue" data-anchor="ftTitle">📋 Form Fatigue Risk</button>
-   <button type="button" data-mod="fatigue" data-anchor="ft-a">👤 Data &amp; Laporan Mandiri</button>
-   <button type="button" data-mod="fatigue" data-anchor="ft-b">🩺 Test &amp; Pemeriksaan</button>
+   <button type="button" data-mod="fatigue" data-anchor="ftTitle">Form Fatigue Risk</button>
+   <button type="button" data-mod="fatigue" data-anchor="ft-a">Data &amp; Laporan Mandiri</button>
+   <button type="button" data-mod="fatigue" data-anchor="ft-b">Test &amp; Pemeriksaan</button>
   </div></div></div>
- <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="ai">🔒</span>Admin &amp; Pengaturan<span class="ar" aria-hidden="true"></span></button>
+ <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">04</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.09H21a2 2 0 1 1 0 4h-.09c-.65.07-1.18.49-1.44 1.09z"/></svg></span>Akses &amp; Pengaturan<span class="ar" aria-hidden="true"></span></button>
   <div class="acc-b"><div>
-   <a href="/dashboard.html">📊 Dashboard Admin</a>
-   <button type="button" data-act="send">📤 Kirim ke Admin</button>
-   <button type="button" data-act="theme">🌓 Ganti Mode Siang / Malam</button>
+   <a href="/dashboard.html">Dashboard Admin</a>
+   <button type="button" data-act="send">Kirim Data ke Admin</button>
+   <button type="button" data-act="theme">Ganti Mode Siang / Malam</button>
   </div></div></div>
 </aside>
 
@@ -1407,64 +1919,109 @@ var t=setTimeout(done,2500);w.addEventListener('click',function(){clearTimeout(t
 <header class="site-header">
  <div class="wrap brand" style="flex-wrap:wrap">
   <button type="button" id="sbToggle" class="sb-toggle no-print" aria-label="Buka / tutup sidebar" aria-expanded="false" aria-controls="scSidebar"><span></span><span></span><span></span></button>
-  <svg class="brand-logo" viewBox="0 0 48 56" width="44" height="52" role="img" aria-label="Logo Safe Core">
-   <defs>
-    <linearGradient id="scg" x1="0" y1="0" x2="1" y2="1">
-     <stop offset="0%" stop-color="#7be3ff"/>
-     <stop offset="100%" stop-color="#1d6fe0"/>
-    </linearGradient>
-   </defs>
-   <path d="M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z" fill="url(#scg)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-   <rect x="21" y="11" width="6" height="18" rx="1.5" fill="#ffffff"/>
-   <rect x="15" y="17" width="18" height="6" rx="1.5" fill="#ffffff"/>
-   <polyline points="12,38 19,38 22,33 26,43 29,38 36,38" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
+  <svg class="brand-logo" viewBox="0 0 48 48" width="38" height="38" role="img" aria-label="Logo SafeCore"><defs><linearGradient id="scg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0%" stop-color="#A3C074"/><stop offset="100%" stop-color="#688838"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#scg)"/><g transform="translate(9.6 7.2) scale(.6)"><path d="M24 3 43 10v18c0 12-8 21-19 25C13 49 5 40 5 28V10z" fill="#070707"/><rect x="21" y="11" width="6" height="18" rx="1.5" fill="#D7E881"/><rect x="15" y="17" width="18" height="6" rx="1.5" fill="#D7E881"/><polyline points="12,38 19,38 22,33 26,43 29,38 36,38" fill="none" stroke="#D7E881" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
   <div>
    <h1 class="brand-name">SafeCore <span>Occupational Health</span></h1>
   </div>
+  <label class="sc-search no-print" for="empSearch">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+   <input id="empSearch" type="search" placeholder="Cari modul atau form…" autocomplete="off">
+  </label>
   <nav class="lp-nav mb-bar no-print" aria-label="Menu utama">
-   <button type="button" data-go="wellness">🏃 Wellness Program</button>
-   <div class="mb-dd"><button type="button" data-go="p3k" aria-haspopup="true">🩹 P3K <span class="mb-car" aria-hidden="true">▾</span></button>
+   <button type="button" data-go="wellness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M12 5 9.04 11l6.92 2L12 19"/></svg>Wellness</button>
+   <div class="mb-dd"><button type="button" data-go="p3k" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 10v6"/><path d="M9 13h6"/></svg>P3K <span class="mb-car" aria-hidden="true">▾</span></button>
     <div class="mb-menu" role="menu">
-     <button type="button" role="menuitem" data-go="usage" data-mod="usage">📝 Lembar Penggunaan</button>
-     <button type="button" role="menuitem" data-go="inspection" data-mod="inspection">✅ Checklist Inspeksi</button>
-     <button type="button" role="menuitem" data-go="refill" data-mod="refill">📦 Permintaan Isi Ulang</button>
+     <button type="button" role="menuitem" data-go="usage" data-mod="usage">Lembar Penggunaan</button>
+     <button type="button" role="menuitem" data-go="inspection" data-mod="inspection">Checklist Inspeksi</button>
+     <button type="button" role="menuitem" data-go="refill" data-mod="refill">Permintaan Isi Ulang</button>
     </div></div>
-   <button type="button" data-go="fatigue">😴 Risiko Kelelahan</button>
+   <button type="button" data-go="fatigue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Fatigue</button>
   </nav>
-  <button type="button" id="themeToggle" class="theme-toggle no-print" onclick="scToggleTheme()" aria-label="Ganti mode tampilan" title="Ganti mode siang / malam"><span class="ti" aria-hidden="true">🌙</span><span class="tl">Mode Malam</span></button>
-  <button type="button" id="cloudChip" class="cloud-chip" style="display:none" onclick="switchTab('dashboard')" title="Status Akun / Sesi">🔒 Buka Dashboard</button>
-<a href="/dashboard.html" style="margin-left: 8px; padding: 6px 12px; border-radius: 999px; background: #16a34a; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none;">🔒 Admin</a>
+  <button type="button" id="themeToggle" class="theme-toggle no-print" onclick="scToggleTheme()" aria-label="Ganti mode tampilan" title="Ganti mode siang / malam"><span class="ti" aria-hidden="true"></span><span class="tl">Mode Siang</span></button>
+  <button type="button" id="cloudChip" class="cloud-chip" style="display:none" onclick="switchTab('dashboard')" title="Status Akun / Sesi">Buka Dashboard</button>
+  <a href="/dashboard.html" class="sc-admin-pill no-print" title="Buka Dashboard Admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Admin</span></a>
  </div>
 </header>
 
 <section class="lp-hero no-print" id="atas"><div class="lp-in">
- <div class="lp-copy" data-speed=".10">
+ <div class="sc-hero-head">
+  <div>
+   <p class="sc-eyebrow" style="margin:0">Portal Karyawan · PT TBP &amp; PT GPS</p>
+   <h2>Occupational Health</h2>
+   <p>Program Wellness, pengelolaan kotak P3K, dan asesmen risiko kelelahan dalam satu pintu.</p>
+  </div>
+  <div class="sc-hero-actions">
+   <button type="button" class="sc-volt-cta" onclick="scOpenSend()">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+    <span>Kirim ke Admin</span>
+   </button>
+  </div>
+ </div>
+ <div class="lp-copy" data-speed=".10" style="display:none">
   <div class="lp-info" id="lpInfo">
    <div class="lp-info-top"><div class="lp-info-l"><small>Peserta Wellness Program terdaftar</small><small id="lpBulan">Bulan ini</small></div><div class="lp-n" id="lpPeserta">0</div></div>
-   <h2 class="lp-info-t">🏆 Pemenang per Kategori</h2>
+   <h2 class="lp-info-t">Pemenang per Kategori</h2>
    <div class="lp-info-s" id="lpKlasS"></div>
    <div id="lpKlasB"></div>
   </div>
-  <button type="button" class="lp-btn alt" onclick="scOpenSend()">📤 Kirim ke Admin</button>
  </div>
  <div class="lp-visual">
   <div class="wg no-print" id="wgCards" role="tablist" aria-label="Kelompok Wellness Program">
-   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false"><span class="wg-ic">📝</span><span class="wg-t">Pendaftaran Peserta</span><span class="wg-d">Daftar tanggal 1–5, tanggal 6 pertandingan berjalan</span><span class="wg-go">Buka →</span></button>
-   <button type="button" class="wg-card" data-wg="lap" role="tab" aria-selected="false"><span class="wg-ic">👟</span><span class="wg-t">Laporan Aktivitas</span><span class="wg-d">Kirim jarak jalan cepat &amp; bukti Strava</span><span class="wg-go">Buka →</span></button>
-   <button type="button" class="wg-card" data-wg="pub" role="tab" aria-selected="false"><span class="wg-ic">🏆</span><span class="wg-t">Pemenang</span><span class="wg-d">Klasemen &amp; juara tiap kategori</span><span class="wg-go">Buka →</span></button>
+   <button type="button" class="wg-card" data-wg="daftar" role="tab" aria-selected="false">
+    <div class="wg-top">
+     <div class="wg-meta"><span class="wg-num">01</span><span class="wg-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg></span></div>
+     <span class="wg-arrow" aria-hidden="true">&#8599;</span>
+    </div>
+    <span class="wg-t">Pendaftaran Peserta</span>
+    <span class="wg-d">Daftar tanggal 1–5, tanggal 6 pertandingan berjalan</span>
+    <span class="wg-go">Buka formulir →</span>
+   </button>
+   <button type="button" class="wg-card" data-wg="lap" role="tab" aria-selected="false">
+    <div class="wg-top">
+     <div class="wg-meta"><span class="wg-num">02</span><span class="wg-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2a4 4 0 0 1 4-4h2l3-4 2 2 3 1a3 3 0 0 1 2 2.8V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 14h8"/></svg></span></div>
+     <span class="wg-arrow" aria-hidden="true">&#8599;</span>
+    </div>
+    <span class="wg-t">Laporan Aktivitas</span>
+    <span class="wg-d">Kirim jarak jalan cepat &amp; bukti Strava</span>
+    <span class="wg-go">Buka formulir →</span>
+   </button>
+   <button type="button" class="wg-card" data-wg="pub" role="tab" aria-selected="false">
+    <div class="wg-top">
+     <div class="wg-meta"><span class="wg-num">03</span><span class="wg-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span></div>
+     <span class="wg-arrow" aria-hidden="true">&#8599;</span>
+    </div>
+    <span class="wg-t">Pemenang</span>
+    <span class="wg-d">Klasemen &amp; juara tiap kategori</span>
+    <span class="wg-go">Lihat klasemen →</span>
+   </button>
   </div>
+ </div>
+ <div class="sc-quick-grid no-print">
+  <button type="button" class="sc-quick-card" data-go="p3k">
+   <div class="sc-quick-l">
+    <span class="sc-quick-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M12 10v6"/><path d="M9 13h6"/></svg></span>
+    <div><b>Pengelolaan Kotak P3K</b><span>Lembar penggunaan, checklist inspeksi, &amp; permintaan isi ulang</span></div>
+   </div>
+   <span class="wg-arrow" aria-hidden="true">&#8599;</span>
+  </button>
+  <button type="button" class="sc-quick-card" data-go="fatigue">
+   <div class="sc-quick-l">
+    <span class="sc-quick-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+    <div><b>Fatigue Risk Assessment</b><span>Laporan mandiri kelelahan kerja &amp; pemeriksaan kesehatan</span></div>
+   </div>
+   <span class="wg-arrow" aria-hidden="true">&#8599;</span>
+  </button>
  </div>
 </div>
 </section>
 
-<main class="wrap">
+<main id="mainContent" class="wrap" tabindex="-1">
  <nav class="tabs no-print" role="tablist" aria-label="Menu utama">
-  <button type="button" role="tab" aria-selected="true" class="tab active" data-tab="wellness"><i aria-hidden="true">🏃</i><span class="full">Wellness Program</span><span class="short">Wellness</span></button>
-  <button type="button" role="tab" aria-selected="false" class="tab" data-tab="p3k"><i aria-hidden="true">🩹</i><span class="full">P3K</span><span class="short">P3K</span></button>
-  <button type="button" role="tab" aria-selected="false" class="tab" data-tab="fatigue"><i aria-hidden="true">😴</i><span class="full">Risiko Kelelahan</span><span class="short">Fatigue</span></button>
+  <button type="button" role="tab" aria-selected="true" class="tab active" data-tab="wellness"><span class="full">Wellness Program</span><span class="short">Wellness</span></button>
+  <button type="button" role="tab" aria-selected="false" class="tab" data-tab="p3k"><span class="full">Kotak P3K</span><span class="short">P3K</span></button>
+  <button type="button" role="tab" aria-selected="false" class="tab" data-tab="fatigue"><span class="full">Risiko Kelelahan</span><span class="short">Fatigue</span></button>
  </nav>
-<div class="lp-subnav no-print" id="lpSub"><span class="lp-sublabel">🩹 P3K</span><button type="button" data-go="usage">📝 Lembar Penggunaan</button><button type="button" data-go="inspection">✅ Checklist Inspeksi</button><button type="button" data-go="refill">📦 Permintaan Isi Ulang</button></div>
+<div class="lp-subnav no-print" id="lpSub"><span class="lp-sublabel">Kotak P3K</span><button type="button" data-go="usage">Lembar Penggunaan</button><button type="button" data-go="inspection">Checklist Inspeksi</button><button type="button" data-go="refill">Permintaan Isi Ulang</button></div>
 
  <!-- TAB 01: WELLNESS PROGRAM (TERBUKA BEBAS) -->
  <section id="wellness" class="tab-content">
@@ -2307,6 +2864,15 @@ function escapeHTML(str){
  }[m]));
 }
 
+function safeDataImage(src){
+ const s = String(src || "").trim();
+ return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) ? s : "";
+}
+
+function safeId(id){
+ return escapeHTML(String(id ?? "").replace(/[^A-Za-z0-9_.:-]/g, ""));
+}
+
 function formatDateID(dateStr){
  if(!dateStr)return "-";
  const d = new Date(dateStr + (dateStr.length === 10 ? "T00:00:00" : ""));
@@ -2831,8 +3397,8 @@ function renderUsageDashboard(){
    <td><strong>${escapeHTML(r.name || "-")}</strong><br><span style="font-size:11px;color:var(--muted)">${escapeHTML(r.dept || "-")}</span></td>
    <td><strong>${escapeHTML(r.item || "-")}</strong><br><span style="font-size:11px;color:var(--muted)">${escapeHTML(r.qty || "-")}</span></td>
    <td>${escapeHTML(r.purpose || "-")}</td>
-   <td>${r.signature ? `<img src="${r.signature}" alt="TTD" style="height:34px;max-width:75px;border:1px solid var(--line);border-radius:4px;background:#fff">` : `<span class="badge badge-na">-</span>`}</td>
-   <td class="no-print"><button type="button" class="btn sm danger" onclick="deleteUsageRecord('${r.id}')">Hapus</button></td>
+   <td>${safeDataImage(r.signature) ? `<img src="${safeDataImage(r.signature)}" alt="TTD" style="height:34px;max-width:75px;border:1px solid var(--line);border-radius:4px;background:#fff">` : `<span class="badge badge-na">-</span>`}</td>
+   <td class="no-print"><button type="button" class="btn sm danger" onclick="deleteUsageRecord('${safeId(r.id)}')">Hapus</button></td>
   `;
   tbody.appendChild(tr);
  });
@@ -3014,12 +3580,12 @@ function generateOfficialFormHTML(rec){
   </tr>`;
  }).join("");
 
- const inspectorSignImg = rec.inspectorSignature
-  ? `<img src="${rec.inspectorSignature}" alt="TTD Pemeriksa" style="max-height:54px;max-width:140px;display:block;margin:0 auto;">`
+ const inspectorSignImg = safeDataImage(rec.inspectorSignature)
+  ? `<img src="${safeDataImage(rec.inspectorSignature)}" alt="TTD Pemeriksa" style="max-height:54px;max-width:140px;display:block;margin:0 auto;">`
   : `<div class="tbp-sign-space"></div>`;
 
- const paramedicSignImg = (rec.paramedicApproval && rec.paramedicApproval.signature)
-  ? `<img src="${rec.paramedicApproval.signature}" alt="TTD Paramedic" style="max-height:54px;max-width:140px;display:block;margin:0 auto;">`
+ const paramedicSignImg = safeDataImage(rec.paramedicApproval && rec.paramedicApproval.signature)
+  ? `<img src="${safeDataImage(rec.paramedicApproval.signature)}" alt="TTD Paramedic" style="max-height:54px;max-width:140px;display:block;margin:0 auto;">`
   : `<div class="tbp-sign-space"></div>`;
 
  const paramedicNamePrinted = (rec.paramedicApproval && rec.paramedicApproval.signerName)
@@ -3423,9 +3989,9 @@ function renderDashboardCore(){
      </td>
      <td class="no-print">
       <div class="action-cell">
-       <button type="button" class="btn sm outline" onclick="viewInspectionDetail('${rec.id}')">Detail</button>
-       <button type="button" class="btn sm blue" onclick="openParamedicModal('${rec.id}')">✍ TTD Paramedic</button>
-       <button type="button" class="btn sm danger" onclick="deleteInspectionRecord('${rec.id}')">Hapus</button>
+       <button type="button" class="btn sm outline" onclick="viewInspectionDetail('${safeId(rec.id)}')">Detail</button>
+       <button type="button" class="btn sm blue" onclick="openParamedicModal('${safeId(rec.id)}')">✍ TTD Paramedic</button>
+       <button type="button" class="btn sm danger" onclick="deleteInspectionRecord('${safeId(rec.id)}')">Hapus</button>
       </div>
      </td>
     `;
@@ -3474,11 +4040,11 @@ function viewInspectionDetail(id){
   <div class="grid">
    <div class="sig-box" style="text-align:center">
     <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Tanda Tangan Pemeriksa (${escapeHTML(rec.inspector || "-")})</div>
-    ${rec.inspectorSignature ? `<img src="${rec.inspectorSignature}" alt="TTD Pemeriksa" style="max-height:85px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px">` : `<span style="color:var(--muted)">Tidak ada tanda tangan</span>`}
+    ${safeDataImage(rec.inspectorSignature) ? `<img src="${safeDataImage(rec.inspectorSignature)}" alt="TTD Pemeriksa" style="max-height:85px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px">` : `<span style="color:var(--muted)">Tidak ada tanda tangan</span>`}
    </div>
    <div class="sig-box" style="text-align:center">
     <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Tanda Tangan Paramedic (${escapeHTML((rec.paramedicApproval && rec.paramedicApproval.signerName) || rec.paramedic || "Menunggu")})</div>
-    ${paraSig ? `<img src="${paraSig}" alt="TTD Paramedic" style="max-height:85px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px">` : `<span style="color:var(--muted)">Belum disetujui Paramedic</span>`}
+    ${safeDataImage(paraSig) ? `<img src="${safeDataImage(paraSig)}" alt="TTD Paramedic" style="max-height:85px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px">` : `<span style="color:var(--muted)">Belum disetujui Paramedic</span>`}
    </div>
   </div>
  `;
@@ -4109,19 +4675,19 @@ function generateOfficialRefillFormHTML(rec){
      <tr>
       <td>
        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Diserahkan" style="max-height:62px;max-width:150px;">` : ""}
+        ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Diserahkan" style="max-height:62px;max-width:150px;">` : ""}
        </div>
        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.handedBy || "")}</div>
       </td>
       <td>
        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.receivedSignature ? `<img src="${rec.receivedSignature}" alt="TTD Diterima" style="max-height:62px;max-width:150px;">` : ""}
+        ${safeDataImage(rec.receivedSignature) ? `<img src="${safeDataImage(rec.receivedSignature)}" alt="TTD Diterima" style="max-height:62px;max-width:150px;">` : ""}
        </div>
        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.receivedBy || "")}</div>
       </td>
       <td>
        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Disetujui" style="max-height:62px;max-width:150px;">` : ""}
+        ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Disetujui" style="max-height:62px;max-width:150px;">` : ""}
        </div>
        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.approvedBy || "")}</div>
       </td>
@@ -4261,8 +4827,8 @@ function renderRefillDashboard(){
    </td>
    <td class="no-print">
     <div class="action-cell">
-     <button type="button" class="btn sm outline" onclick="viewRefillDetail('${rec.id}')">Detail</button>
-     <button type="button" class="btn sm danger" onclick="deleteRefillRecord('${rec.id}')">Hapus</button>
+     <button type="button" class="btn sm outline" onclick="viewRefillDetail('${safeId(rec.id)}')">Detail</button>
+     <button type="button" class="btn sm danger" onclick="deleteRefillRecord('${safeId(rec.id)}')">Hapus</button>
     </div>
    </td>
   `;
@@ -4302,17 +4868,17 @@ function viewRefillDetail(id){
   <div class="grid-3">
    <div class="sig-box" style="text-align:center">
     <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diserahkan Oleh</div>
-    ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Diserahkan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Diserahkan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.handedBy || "-")}</div>
    </div>
    <div class="sig-box" style="text-align:center">
     <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diterima Oleh</div>
-    ${rec.receivedSignature ? `<img src="${rec.receivedSignature}" alt="TTD Diterima" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    ${safeDataImage(rec.receivedSignature) ? `<img src="${safeDataImage(rec.receivedSignature)}" alt="TTD Diterima" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.receivedBy || "-")}</div>
    </div>
    <div class="sig-box" style="text-align:center">
     <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Disetujui Oleh</div>
-    ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Disetujui" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Disetujui" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.approvedBy || "-")}</div>
    </div>
   </div>
@@ -4477,7 +5043,7 @@ function renderPhase3(){
  const boxes = getBoxes();
  $("p3Boxes").innerHTML = boxes.length ? boxes.map(b => {
   const st = boxStatus(b);
-  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="printBoxQR(\'' + b.id + '\')">Cetak QR</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + b.id + '\')">Hapus</button></div></div>';
+  return '<div class="p3-row"><div><b>' + escapeHTML(b.name) + '</b> • ' + escapeHTML(b.loc) + ' <span style="color:var(--muted)">(' + escapeHTML(b.company) + ')</span><br><span class="badge ' + st.cls + '">' + escapeHTML(st.text) + '</span></div><div><button type="button" class="btn sm" onclick="printBoxQR(\'' + safeId(b.id) + '\')">Cetak QR</button> <button type="button" class="btn sm danger" onclick="deleteBox(\'' + safeId(b.id) + '\')">Hapus</button></div></div>';
  }).join("") : '<div style="color:var(--muted);font-size:13px">Belum ada kotak. Tambahkan kotak P3K lalu cetak QR untuk ditempel pada kotak.</div>';
 
  const rem = [];
@@ -5138,8 +5704,8 @@ function renderFatigueDashboard(){
    <td>${compBadge} ${critBadge}${ev.unfitReasons.length ? `<div style="color:var(--red);font-size:11px;margin-top:3px">${escapeHTML(ev.unfitReasons.join("; "))}</div>` : ""}</td>
    <td class="no-print">
     <div style="display:flex;gap:4px;flex-wrap:wrap">
-     <button type="button" class="btn sm blue" onclick="adminEditFatigueRecord('${r.id}')">✏️ Lengkapi</button>
-     <button type="button" class="btn sm danger" onclick="deleteFatigueRecord('${r.id}')">Hapus</button>
+     <button type="button" class="btn sm blue" onclick="adminEditFatigueRecord('${safeId(r.id)}')">✏️ Lengkapi</button>
+     <button type="button" class="btn sm danger" onclick="deleteFatigueRecord('${safeId(r.id)}')">Hapus</button>
     </div>
    </td>
   </tr>`;
@@ -5345,7 +5911,7 @@ function generateOfficialFatigueDayHTML(group, pageBreak){
  }catch(e){}
 
  const B = "border:1px solid #000;";
- const sigCell = f => { const v = firstVal(f); return `<td style="${B}width:25%;height:58px;padding:2px;vertical-align:middle">${v ? `<img src="${v}" alt="Tanda tangan" style="max-height:52px;max-width:100%">` : ""}</td>`; };
+ const sigCell = f => { const v = safeDataImage(firstVal(f)); return `<td style="${B}width:25%;height:58px;padding:2px;vertical-align:middle">${v ? `<img src="${v}" alt="Tanda tangan" style="max-height:52px;max-width:100%">` : ""}</td>`; };
  const nameCell = f => `<td style="${B}padding:4px;font-weight:bold;height:22px">${escapeHTML(firstVal(f)) || "&nbsp;"}</td>`;
  const cell = (v, extra) => `<td style="${B}padding:3px 2px;text-align:center;${extra || ""}">${v}</td>`;
  const sym = (r, name) => (r.symptoms || []).includes(name) ? "✓" : "";
@@ -5751,9 +6317,11 @@ window.getRefillFormMeta=function(){var m=g.apply(this,arguments);
 <script>
 /* Tombol mode siang / malam */
 (function(){
+ var SUN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+ var MOON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
  function apply(t){var h=document.documentElement;h.setAttribute('data-theme',t);
-  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0e1a1a':'#fbfcfc');
-  var b=document.getElementById('themeToggle');if(b){b.querySelector('.ti').textContent=t==='dark'?'☀️':'🌙';b.querySelector('.tl').textContent=t==='dark'?'Mode Siang':'Mode Malam';b.setAttribute('aria-pressed',t==='dark'?'true':'false')}}
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#070707':'#F4F5EF');
+  var b=document.getElementById('themeToggle');if(b){b.querySelector('.ti').innerHTML=t==='dark'?SUN:MOON;b.querySelector('.tl').textContent=t==='dark'?'Mode Siang':'Mode Malam';b.setAttribute('aria-pressed',t==='dark'?'true':'false')}}
  window.scToggleTheme=function(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';try{localStorage.setItem('sc_theme',t)}catch(e){}apply(t)};
  apply(document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light');
 })();
@@ -5785,7 +6353,7 @@ function generateOfficialRefillFormHTML(rec){
  const site = refillSiteFor(rec.company);
  const date = rec.date ? formatDateFormalID(rec.date) : "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + new Date().getFullYear();
  const sigCell = (img, name, alt) => `<td style="${B}${base}${serif}height:118px;vertical-align:bottom;text-align:center;padding:4px 6px 6px;">
-   <div style="height:78px;display:flex;align-items:center;justify-content:center;">${img ? `<img src="${img}" alt="${alt}" style="max-height:74px;max-width:92%;">` : ""}</div>
+   <div style="height:78px;display:flex;align-items:center;justify-content:center;">${safeDataImage(img) ? `<img src="${safeDataImage(img)}" alt="${escapeHTML(alt)}" style="max-height:74px;max-width:92%;">` : ""}</div>
    <div style="font-size:12px;font-weight:bold;min-height:15px;">${escapeHTML(name || "")}</div></td>`;
  const hd = (txt, w) => `<td style="${B}${base}${sans}width:${w};text-align:center;font-size:11.5px;padding:2px 4px;">${txt}</td>`;
  return `
@@ -5850,16 +6418,7 @@ function generateOfficialRefillFormHTML(rec){
   document.addEventListener('DOMContentLoaded', function() {
     const header = document.querySelector('header.site-header');
     if (header) {
-        header.style.position = 'fixed';
-      header.style.top = '0px';
-      header.style.left = '0px';
-      header.style.width = '100%';
-      header.style.zIndex = '99999';
-
-      document.body.style.paddingTop = header.offsetHeight + 'px';
-      window.addEventListener('resize', () => {
-        document.body.style.paddingTop = header.offsetHeight + 'px';
-      });
+      document.body.style.paddingTop = '';
 
       const bar = document.createElement('div');
       bar.className = 'scroll-progress-bar';
@@ -6366,32 +6925,54 @@ async function wlUpdShare(src){
 })();
 </script>
 <style id="scLiteCss">
-/* ===== Beranda: hanya kartu (klasemen ada di kartu Pemenang) ===== */
+/* ===== Beranda: Bento grid + mode ringan HP selaras Dashboard Admin ===== */
 .lp-info{display:none!important}
-#atas .lp-in:first-child{display:flex!important;flex-direction:column-reverse;align-items:stretch;min-height:0!important;gap:16px;padding:28px 0 8px}
-#atas .lp-copy{display:flex;justify-content:center}
-#atas .lp-visual .wg{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:960px;margin:0 auto}
-/* kartu selalu terlihat: tidak memudar / bergeser saat scroll */
+#atas .lp-in:first-child{display:flex!important;flex-direction:column!important;align-items:stretch;min-height:0!important;gap:22px;padding:0}
 #atas .lp-in,#atas .lp-in *{opacity:1!important}
 #atas [data-speed]{translate:none!important}
-html[data-theme] .wg-card{background:rgba(6,30,90,.80)!important}
-html[data-theme="dark"] .wg-card{background:rgba(2,8,34,.78)!important}
-.wg-card .wg-t{font-size:17px}.wg-card .wg-d{font-size:13.5px;line-height:1.4}
-/* ===== Mode ringan untuk HP ===== */
 @media(max-width:800px){
- #atas .lp-visual .wg{grid-template-columns:1fr}
  *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
- .wl-photo-img{inset:0!important;translate:none!important;scale:none!important;will-change:auto!important}
- body::before,body::after{display:none!important}
  .jw-body,.jw-leg-l,.jw-leg-r,.jw-arm-l,.jw-arm-r,.jw-shadow,.jw-road,.jw-pulse,
  .sn-body,.sn-arm-l,.sn-arm-r,.sn-leg-l,.sn-leg-r,.sn-shadow,.sn-tail,.sn-sweat,
  .fw-body,.fw-leg-f,.fw-leg-b,.fw-knee-f,.fw-knee-b,.fw-arm-f,.fw-arm-b,.fw-elb-f,.fw-elb-b,.fw-head,.fw-streak,.fw-shadow,.fw-spark,.lp-scroll{animation:none!important}
- /* tanpa blur, panel dibuat lebih pekat supaya tetap terbaca */
- html[data-theme] #wellness .panel,html[data-theme] #wellness .p3-card,html[data-theme] #usage .panel,
- html[data-theme] #inspection .panel,html[data-theme] #refill .panel,html[data-theme] #fatigue .panel{background:rgba(6,28,80,.84)!important}
- html[data-theme] header.site-header,html[data-theme] .tabs,html[data-theme] .lp-subnav{background:rgba(6,28,80,.92)!important}
 }
 </style>
+<script id="scEmpUxJs">
+/* Pencarian cepat header + efek sorotan kursor pada kartu (selaras Dashboard Admin) */
+(function(){
+ var inp = document.getElementById('empSearch');
+ if(inp){
+  var ROUTES = [
+   {re:/daftar|pendaftar|registrasi/, fn:function(){ var c=document.querySelector('.wg-card[data-wg="daftar"]'); if(c) c.click(); }},
+   {re:/laporan|aktivitas|strava|jalan/, fn:function(){ var c=document.querySelector('.wg-card[data-wg="lap"]'); if(c) c.click(); }},
+   {re:/pemenang|juara|klasemen|leaderboard/, fn:function(){ var c=document.querySelector('.wg-card[data-wg="pub"]'); if(c) c.click(); }},
+   {re:/wellness|olahraga/, fn:function(){ if(window.switchTab) switchTab('wellness'); }},
+   {re:/guna|penggunaan|pakai/, fn:function(){ if(window.switchTab) switchTab('usage'); }},
+   {re:/inspeksi|checklist|periksa/, fn:function(){ if(window.switchTab) switchTab('inspection'); }},
+   {re:/isi\s*ulang|refill|stok/, fn:function(){ if(window.switchTab) switchTab('refill'); }},
+   {re:/p3k|kotak/, fn:function(){ if(window.switchTab) switchTab('p3k'); }},
+   {re:/fatigue|lelah|kelelahan|tidur/, fn:function(){ if(window.switchTab) switchTab('fatigue'); }},
+   {re:/kirim|admin|ekspor/, fn:function(){ if(window.scOpenSend) scOpenSend(); }}
+  ];
+  inp.addEventListener('keydown', function(e){
+   if(e.key !== 'Enter') return;
+   var q = inp.value.trim().toLowerCase();
+   if(!q) return;
+   var m = ROUTES.find(function(r){ return r.re.test(q); });
+   if(m){ m.fn(); inp.value = ''; inp.blur(); }
+   else if(typeof showToast === 'function'){ showToast('Formulir "' + q + '" tidak ditemukan. Coba: wellness, daftar, p3k, inspeksi, isi ulang, fatigue.', true); }
+  });
+ }
+ document.addEventListener('pointermove', function(e){
+  var c = e.target.closest && e.target.closest('.sc-quick-card');
+  if(c){
+   var r = c.getBoundingClientRect();
+   c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+   c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  }
+ }, {passive:true});
+})();
+</script>
 <script id="scLiteJs">
 /* jumlah peserta ditampilkan di kartu Pemenang */
 (function(){var n=document.getElementById('lpPeserta'),t=document.querySelector('.wg-card[data-wg="pub"] .wg-d');if(!n||!t)return;
