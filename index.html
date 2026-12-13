@@ -192,6 +192,20 @@ function scSetDeptVal(el, v){
       });
   }
 
+  /* Sekali jalan: laporan yang hilang dari browser (karena penuh) diambil lagi dari cloud, bukan dianggap dihapus */
+  function pulihkanSalinan(){
+    var K = 'p3k_wellness_records';
+    if(raw('sc_fix_foto1')) return;
+    var L = parseArr(raw(K)), B = readBase(K);
+    if(L && B){
+      var m = mapOf(L);
+      Object.keys(B).forEach(function(id){ if(!has(m, id)) delete B[id]; });
+      put('scsync_base_' + K, JSON.stringify(B));
+    }
+    del('scsync_ev_' + K);
+    put('sc_fix_foto1', '1');
+  }
+
   function syncNow(){
     if(running){ again = true; return; }
     running = true;
@@ -214,9 +228,13 @@ function scSetDeptVal(el, v){
         for(k in dirty){ keys[k] = 1; }
         try{ for(i = 0; i < ls.length; i++){ k = ls.key(i); if(k && isSynced(k)) keys[k] = 1; } }catch(e){}
         snap = Object.keys(dirty); dirty = {};
+        pulihkanSalinan();
         Object.keys(keys).forEach(function(key){
           var p = reconcile(key, remote, snap.indexOf(key) > -1);
-          if(p.local !== undefined){ put(key, p.local); changed.push(key); }
+          if(p.local !== undefined){
+            if(put(key, p.local)) changed.push(key);
+            else { p.base = null; if(p.push && p.push.ops) p.push.ops.del = []; }
+          }
           if(p.push !== undefined) plan.push({ k: key, p: p.push, base: p.base });
           else if(p.base) writeBase(key, p.base);
         });
@@ -2031,10 +2049,10 @@ header.site-header .lp-nav{display:none!important}
 <script>
 (function(){
 var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-function ld(){var a;try{a=JSON.parse(localStorage.getItem('p3k_poster_records'))||[]}catch(e){a=[]}return a.filter(function(r){return /^data:image\/(jpeg|png);base64,/.test(r.img)})}
+function ld(){var a;try{a=JSON.parse(localStorage.getItem('p3k_poster_records'))||[]}catch(e){a=[]}return a.filter(function(r){return /^(data:image\/(jpeg|png);base64,|\/poster\?id=)/.test(r.img)})}
 function last(r){var l=(r.sharedLog||[]).slice().sort();return l.length?l[l.length-1]:''}
 function tgl(x){if(!x)return '';var p=x.split('-');return +p[2]+' '+BLN[+p[1]-1]+' '+p[0]}
-function fname(r){return 'Poster_'+((r.judul||'Health_Info').replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'')||'Health_Info')+(/^data:image\/png/.test(r.img)?'.png':'.jpg')}
+function fname(r){return 'Poster_'+((r.judul||'Health_Info').replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'')||'Health_Info')+(/^data:image\/png|x=png/.test(r.img)?'.png':'.jpg')}
 function unduh(r){var a=document.createElement('a');a.href=r.img;a.download=fname(r);document.body.appendChild(a);a.click();a.remove()}
 function salin(t){
   function old(){var x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();return ok}
@@ -5544,8 +5562,8 @@ function renderWellnessDashboard(){
  }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Belum ada peserta terdaftar pada bulan ini.</td></tr>';
  $("wlRecords").innerHTML = A.recs.slice().sort((a, b) => (b.date + b.createdAt) < (a.date + a.createdAt) ? -1 : 1).slice(0, 100).map(r =>
   '<tr><td>' + escapeHTML(r.date) + '</td><td>' + escapeHTML(r.nik) + '</td><td>' + escapeHTML(r.name) + '</td><td>' + wlKm(Number(r.distanceKm) || 0) + '</td><td>' + wlMin(Number(r.durationMin) || 0) + '</td><td>' +
-  (r.strava ? '<img class="wl-thumb" src="' + r.strava + '" alt="Strava" onclick="wlView(\'' + r.id + '\',\'strava\')">' : "-") + '</td><td>' +
-  (r.selfie ? '<img class="wl-thumb" src="' + r.selfie + '" alt="Selfie" onclick="wlView(\'' + r.id + '\',\'selfie\')">' : "-") +
+  (!r.strava ? "-" : r.strava.indexOf("data:") !== 0 ? "Tersimpan" : '<img class="wl-thumb" src="' + r.strava + '" alt="Strava" onclick="wlView(\'' + r.id + '\',\'strava\')">') + '</td><td>' +
+  (!r.selfie ? "-" : r.selfie.indexOf("data:") !== 0 ? "Tersimpan" : '<img class="wl-thumb" src="' + r.selfie + '" alt="Selfie" onclick="wlView(\'' + r.id + '\',\'selfie\')">') +
   '</td><td><button type="button" class="btn sm danger" onclick="wlDelete(\'' + r.id + '\')">Hapus</button></td></tr>').join("") || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Belum ada record.</td></tr>';
  wlRefreshReg();
 }
