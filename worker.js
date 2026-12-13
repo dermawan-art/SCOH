@@ -20,10 +20,12 @@ const LEGACY_KEY = "semua_data_scoh";
 const MAKS_NILAI = 24 * 1024 * 1024; // batas satu nilai, dalam byte
 const MAKS_BODY = 26 * 1024 * 1024;  // batas ukuran permintaan
 const UKURAN_POTONGAN = 400000;      // karakter per baris SQLite (batas baris 2 MB)
+const TANGGAL_HAPUS_FOTO = 5;        // foto bulan lalu dihapus mulai tanggal ini
 const HARI_SIMPAN = 14;              // lama cadangan disimpan di KV
 const TTL_CADANGAN = HARI_SIMPAN * 24 * 3600;
 const POLA_TAG = /^\d{4}-\d{2}-\d{2}(-[a-z0-9]+)?$/;
 const KUNCI_WELLNESS = "p3k_wellness_records";
+const KUNCI_POSTER = "p3k_poster_records";
 const COMPANY_SCOPED_KEYS = new Set([
   "p3k_usage_records",
   "p3k_insp_records",
@@ -201,10 +203,28 @@ export class SyncStore extends DurableObject {
           p[0], p[1], p[2], p[3], p[4]
         );
       }
+      this.sql.exec("CREATE TABLE IF NOT EXISTS foto (id TEXT NOT NULL, j TEXT NOT NULL, v TEXT NOT NULL, PRIMARY KEY (id, j))");
+      // Arsip audit poster: tetap ada walaupun poster dihapus dari daftar
+      this.sql.exec("CREATE TABLE IF NOT EXISTS arsip_poster (id TEXT PRIMARY KEY, v TEXT NOT NULL, dihapus TEXT)");
       const sudah = this.sql.exec("SELECT v FROM meta WHERE k = 'migrasi_kv'").toArray();
       if (sudah.length === 0) {
         await this.migrasiDariKV(env); // jika gagal, error dilempar dan akan dicoba lagi di permintaan berikutnya
         this.sql.exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('migrasi_kv', '1')");
+      }
+      // Sekali jalan: pindahkan foto yang masih menyatu di data laporan ke tabel foto
+      if (this.ambilMeta("migrasi_foto") !== "1") {
+        this.ctx.storage.transactionSync(() => {
+          const arr = parseArray(this.baca(KUNCI_WELLNESS));
+          if (arr && arr.length) this.tulisMentah(KUNCI_WELLNESS, JSON.stringify(arr.map((r) => this.pisahFoto(r))));
+          this.sql.exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('migrasi_foto', '1')");
+        });
+      }
+      if (this.ambilMeta("migrasi_poster") !== "1") {
+        this.ctx.storage.transactionSync(() => {
+          const v = this.baca(KUNCI_POSTER);
+          if (v) this.tulisMentah(KUNCI_POSTER, this.pisahPoster(v));
+          this.sql.exec("INSERT OR REPLACE INTO meta (k, v) VALUES ('migrasi_poster', '1')");
+        });
       }
     });
   }
@@ -256,6 +276,57 @@ export class SyncStore extends DurableObject {
 
   tulis(k, nilai) {
     this.ctx.storage.transactionSync(() => this.tulisMentah(k, nilai));
+  }
+
+  // ── Foto dipisah dari data laporan ──
+  // Foto (data:...) disimpan di tabel "foto"; di record hanya tersisa alamat pendek untuk admin.
+  pisahFoto(r) {
+    if (!r || typeof r !== "object" || r.id == null) return r;
+    let c = r;
+    for (const j of ["strava", "selfie"]) {
+      const v = r[j];
+      if (typeof v !== "string" || !v.startsWith("data:")) continue;
+      this.sql.exec("INSERT OR REPLACE INTO foto (id, j, v) VALUES (?, ?, ?)", String(r.id), j, v);
+      if (c === r) c = { ...r };
+      c[j] = "/dashboard/foto/lihat?id=" + encodeURIComponent(r.id) + "&j=" + j;
+    }
+    return c;
+  }
+
+  ambilFoto(id, j) {
+    const b = this.sql.exec("SELECT v FROM foto WHERE id = ? AND j = ?", String(id), String(j)).toArray();
+    return b.length ? b[0].v : "";
+  }
+
+  isiFoto(r, j) {
+    const v = r[j] || "";
+    return !v || v.startsWith("data:") ? v : this.ambilFoto(r.id, j);
+  }
+
+  hapusBarisFoto(id) {
+    this.sql.exec("DELETE FROM foto WHERE id = ?", String(id));
+  }
+
+  // ── Poster: gambar dipisah, keterangannya diarsipkan untuk audit ──
+  pisahPoster(teks) {
+    const arr = parseArray(teks);
+    if (!arr) return teks;
+    return JSON.stringify(arr.map((r) => {
+      if (!r || typeof r !== "object" || r.id == null) return r;
+      let c = r;
+      const m = typeof r.img === "string" && /^data:image\/(jpeg|png);base64,/.exec(r.img);
+      if (m) {
+        this.sql.exec("INSERT OR REPLACE INTO foto (id, j, v) VALUES (?, 'poster', ?)", "P:" + r.id, r.img);
+        c = { ...r, img: "/poster?id=" + encodeURIComponent(r.id) + "&x=" + (m[1] === "png" ? "png" : "jpg") };
+      }
+      this.sql.exec("INSERT OR REPLACE INTO arsip_poster (id, v, dihapus) VALUES (?, ?, NULL)", String(c.id), JSON.stringify(c));
+      return c;
+    }));
+  }
+
+  daftarArsipPoster() {
+    return this.sql.exec("SELECT v, dihapus FROM arsip_poster").toArray()
+      .map((b) => ({ ...JSON.parse(b.v), dihapus: b.dihapus || "" }));
   }
 
   // ── Cadangan ──
@@ -314,7 +385,7 @@ export class SyncStore extends DurableObject {
     const pengaman = tagWIB("pra"); // foto kondisi saat ini, supaya pemulihan bisa dibatalkan
     await this.cadangkan(pengaman);
     this.ctx.storage.transactionSync(() => {
-      for (const [k, v] of Object.entries(isi)) this.tulisMentah(k, v);
+      for (const [k, v] of Object.entries(isi)) this.tulisMentah(k, k === KUNCI_POSTER ? this.pisahPoster(v) : v);
     });
     return { status: 200, data: { sukses: true, dipulihkan: Object.keys(isi).length, pengaman } };
   }
@@ -365,7 +436,12 @@ export class SyncStore extends DurableObject {
       if (ctx && ctx.role !== "admin" && delList.length > 0) {
         return { status: 403, data: { sukses: false, error: "RLS: Hanya Admin yang dapat menghapus record" } };
       }
-      delList.forEach((id) => peta.delete(id));
+      delList.forEach((id) => {
+        const r = peta.get(id);
+        if (key === KUNCI_WELLNESS && r && r.id != null) this.hapusBarisFoto(r.id);
+        if (key === KUNCI_POSTER && r && r.id != null) this.sql.exec("UPDATE arsip_poster SET dihapus = ? WHERE id = ?", tanggalWIB(0), String(r.id));
+        peta.delete(id);
+      });
       for (const r of (Array.isArray(ops.upsert) ? ops.upsert : [])) {
         const id = idOf(r);
         const cek = rlsSanitizeWriteRow(key, r, peta.get(id), ctx);
@@ -394,6 +470,13 @@ export class SyncStore extends DurableObject {
       return { status: 400, data: { sukses: false, error: "Data tidak valid" } };
     }
 
+    if (key === KUNCI_WELLNESS) {
+      const arr = parseArray(baru);
+      if (arr) baru = JSON.stringify(arr.map((r) => this.pisahFoto(r)));
+    }
+
+    if (key === KUNCI_POSTER) baru = this.pisahPoster(baru);
+
     if (ukuranByte(baru) > MAKS_NILAI) return { status: 413, data: { sukses: false, error: "Data terlalu besar" } };
     this.tulis(key, baru);
     return { status: 200, data: { sukses: true } };
@@ -416,7 +499,7 @@ export class SyncStore extends DurableObject {
     for (const r of this.daftarWellness()) {
       if (!punyaFoto(r)) continue;
       const bln = String(r.date || "").slice(0, 7) || "tanpa-tanggal";
-      const b = (r.strava || "").length + (r.selfie || "").length;
+      const b = this.isiFoto(r, "strava").length + this.isiFoto(r, "selfie").length;
       per[bln] = per[bln] || { bln, jumlah: 0, bytes: 0 };
       per[bln].jumlah++;
       per[bln].bytes += b;
@@ -439,7 +522,7 @@ export class SyncStore extends DurableObject {
       .sort((a, b) => (String(a.date) < String(b.date) ? -1 : 1));
     const records = daftar.slice(mulai, mulai + jumlah).map((r) => ({
       id: r.id, company: r.company, nik: r.nik, name: r.name, date: r.date,
-      distanceKm: r.distanceKm, durationMin: r.durationMin, strava: r.strava || "", selfie: r.selfie || "",
+      distanceKm: r.distanceKm, durationMin: r.durationMin, strava: this.isiFoto(r, "strava"), selfie: this.isiFoto(r, "selfie"),
     }));
     return { total: daftar.length, records };
   }
@@ -447,10 +530,20 @@ export class SyncStore extends DurableObject {
   // Hapus foto (bukan record) yang tanggalnya lebih lama dari "hari" hari. Tidak bisa dibatalkan.
   hapusFoto(hari) {
     if (!(hari >= 7)) return { sukses: false, error: "Minimal 7 hari" };
-    const potong = tanggalWIB(-hari);
+    return this.hapusFotoSebelum(tanggalWIB(-hari));
+  }
+
+  // Mulai tanggal 5 (WIB): hapus semua foto bulan sebelumnya, pemenang sudah ditetapkan.
+  hapusFotoBulanLalu() {
+    const hariIni = tanggalWIB(0);
+    if (Number(hariIni.slice(8, 10)) < TANGGAL_HAPUS_FOTO) return { sukses: true, dihapus: 0, belumWaktunya: true };
+    return this.hapusFotoSebelum(hariIni.slice(0, 7) + "-01");
+  }
+
+  hapusFotoSebelum(potong) {
     const arr = this.daftarWellness();
     let dihapus = 0;
-    const baru = tanpaFoto(arr, tanggalWIB(0), (r) => { const lama = String(r.date || "") < potong; if (lama) dihapus++; return lama; });
+    const baru = tanpaFoto(arr, tanggalWIB(0), (r) => { const lama = String(r.date || "") < potong; if (lama) { dihapus++; this.hapusBarisFoto(r.id); } return lama; });
     if (dihapus > 0) this.tulis(KUNCI_WELLNESS, JSON.stringify(baru));
     return { sukses: true, dihapus, sebelum: potong };
   }
@@ -694,9 +787,12 @@ input[type=number]{width:80px;padding:8px;border-radius:8px;border:1px solid #6e
 a{color:#8fd3ff}
 </style></head><body><div class="k">
 <h1>Foto Wellness (Strava dan selfie)</h1>
+<p><b>Otomatis:</b> mulai tanggal 5 pukul 03.00 WIB, semua foto bulan sebelumnya dihapus. Unduh ZIP paling lambat tanggal 4.</p>
 <p>Unduh foto per bulan sebagai file ZIP sebelum foto dihapus. Yang dihapus hanya foto; data peserta, jarak, dan durasi tetap ada. Penghapusan tidak bisa dibatalkan dan foto tidak ikut dalam cadangan.</p>
 <div id="pesan"></div>
 <h2>Foto per bulan</h2><div id="daftar">Memuat...</div>
+<h2>Poster Health Info (data audit)</h2>
+<div class="b"><div><label>Tahun <input type="number" id="thn" min="2020" max="2100"></label><br><small>Berisi gambar poster dan daftar.csv (tanggal unggah, judul, tanggal dibagikan, narasi). Termasuk poster yang sudah dihapus.</small></div><button id="arsip">Unduh ZIP Poster</button></div>
 <h2>Hapus foto lama</h2>
 <div class="b"><div><label>Foto yang lebih lama dari <input type="number" id="hari" min="7" max="3650" value="60"> hari</label><br><label><input type="checkbox" id="oto"> Hapus otomatis setiap hari (pukul 03.00 WIB)</label></div>
 <div><button id="simpan">Simpan</button></div></div>
@@ -741,6 +837,22 @@ async function unduh(bln,total){var files=[],baris=['perusahaan,nik,nama,tanggal
  files.push({name:bln+'/daftar.csv',data:new TextEncoder().encode('\\uFEFF'+baris.join('\\r\\n'))});
  var a=document.createElement('a');a.href=URL.createObjectURL(buatZip(files));a.download='foto-wellness-'+bln+'.zip';document.body.appendChild(a);a.click();
  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);p.textContent='ZIP siap: '+files.length+' file. Cek folder Unduhan.'}
+document.getElementById('thn').value=new Date().getFullYear();
+document.getElementById('arsip').onclick=function(){var b=this;b.disabled=true;unduhPoster(document.getElementById('thn').value).catch(function(x){p.textContent='Gagal: '+x.message}).then(function(){b.disabled=false})};
+async function unduhPoster(thn){
+ var r=await fetch('/dashboard/foto/poster',{cache:'no-store'});if(!r.ok)throw new Error('server '+r.status);
+ function wib(t){return t?new Date(Date.parse(t)+25200000).toISOString().slice(0,10):''}
+ var semua=(await r.json()).filter(function(x){return wib(x.createdAt).slice(0,4)===thn||(x.sharedLog||[]).some(function(d){return d.slice(0,4)===thn})}).sort(function(a,b){return String(a.createdAt)<String(b.createdAt)?-1:1});
+ if(!semua.length){p.textContent='Tidak ada poster pada tahun '+thn+'.';return}
+ var files=[],baris=['no,tanggal_unggah,judul,tanggal_dibagikan,jumlah_dibagikan,dihapus_tanggal,file,narasi'],gagal=0;
+ for(var i=0;i<semua.length;i++){var x=semua[i],nama='';p.textContent='Mengambil poster '+(i+1)+' dari '+semua.length+'...';
+  var g=x.img?await fetch(x.img):null;
+  if(g&&g.ok){nama=('00'+(i+1)).slice(-3)+'_'+wib(x.createdAt)+'_'+bersih(x.judul||'poster')+(g.headers.get('Content-Type')==='image/png'?'.png':'.jpg');files.push({name:'poster-'+thn+'/'+nama,data:new Uint8Array(await g.arrayBuffer())})}else gagal++;
+  var log=(x.sharedLog||[]).slice().sort();
+  baris.push([i+1,wib(x.createdAt),x.judul,log.join(' | '),log.length,x.dihapus,nama,x.narasi].map(function(v){v=String(v==null?'':v);if(/^[=+\\-@]/.test(v))v="'"+v;return csv(v)}).join(','))}
+ files.push({name:'poster-'+thn+'/daftar.csv',data:new TextEncoder().encode('\\uFEFF'+baris.join('\\r\\n'))});
+ var a=document.createElement('a');a.href=URL.createObjectURL(buatZip(files));a.download='arsip-poster-'+thn+'.zip';document.body.appendChild(a);a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);p.textContent='ZIP siap: '+semua.length+' poster.'+(gagal?' '+gagal+' gambar tidak ditemukan.':'')}
 document.getElementById('hari').onchange=muat;
 document.getElementById('simpan').onclick=function(){var h=document.getElementById('oto').checked?hari():0;if(h&&h<7){p.textContent='Minimal 7 hari.';return}
  fetch('/dashboard/foto/pengaturan?hari='+h,{method:'POST'}).then(function(r){return r.json()}).then(function(j){p.textContent=j.sukses?(h?'Tersimpan: foto lebih dari '+h+' hari dihapus otomatis.':'Hapus otomatis dimatikan.'):'Gagal: '+(j.error||'');muat()})};
@@ -750,6 +862,13 @@ document.getElementById('hapus').onclick=function(){var h=hari();if(h<7){p.textC
 muat();
 </script></body></html>`;
 
+function kirimGambar(v) {
+  const m = /^data:(image\/(?:jpeg|png));base64,(.+)$/.exec(v || "");
+  if (!m) return new Response("Not found", { status: 404 });
+  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  return new Response(bytes, { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=86400" } });
+}
+
 // Rute admin foto Wellness (di bawah /dashboard, sudah lolos Basic Auth)
 async function rutFoto(request, env, url, path) {
   const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
@@ -758,6 +877,17 @@ async function rutFoto(request, env, url, path) {
 
   if (request.method === "GET" && bagian === "/dashboard/foto") {
     return new Response(HALAMAN_FOTO, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  if (request.method === "GET" && bagian === "/dashboard/foto/lihat") {
+    const j = url.searchParams.get("j");
+    const v = j === "strava" || j === "selfie" ? await stub.ambilFoto(url.searchParams.get("id") || "", j) : "";
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(v);
+    if (!m) return new Response("Not found", { status: 404 });
+    const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { "Content-Type": m[1], "Cache-Control": "private, max-age=3600" } });
+  }
+  if (request.method === "GET" && bagian === "/dashboard/foto/poster") {
+    return json(await stub.daftarArsipPoster());
   }
   if (request.method === "GET" && bagian === "/dashboard/foto/ringkasan") {
     return json(await stub.ringkasanFoto(Math.max(0, angka("hari", 0))));
@@ -787,7 +917,7 @@ export default {
     const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
     ctx.waitUntil(
       (async () => {
-        try { await stub.hapusFotoOtomatis(); } catch (e) { console.error("Hapus foto gagal:", e && e.message); }
+        try { await stub.hapusFotoBulanLalu(); await stub.hapusFotoOtomatis(); } catch (e) { console.error("Hapus foto gagal:", e && e.message); }
         try { await stub.cadangkan(tagWIB()); } catch (e) { console.error("Cadangan gagal:", e && e.message); }
       })()
     );
@@ -894,6 +1024,12 @@ async function handleFetch(request, env, url, path) {
         console.error("/api/sync-all error:", err);
         return json({ sukses: false, error: "Terjadi kesalahan server" }, 500);
       }
+    }
+
+    // Gambar poster: memang untuk dibagikan ke karyawan, jadi tanpa login
+    if (path === "/poster" && request.method === "GET") {
+      const stub = env.SYNC_STORE.get(env.SYNC_STORE.idFromName("utama"));
+      return kirimGambar(await stub.ambilFoto("P:" + (url.searchParams.get("id") || ""), "poster"));
     }
 
     // 3. Berkas internal tidak boleh dibuka publik
