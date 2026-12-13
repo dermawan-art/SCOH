@@ -54,6 +54,8 @@ function scSetDeptVal(el, v){
   }
   function mapOf(a){ var m = {}; a.forEach(function(r){ m[idOf(r)] = h(JSON.stringify(r)); }); return m; }
   function readBase(k){ try{ var b = JSON.parse(raw('scsync_base_' + k) || 'null'); return (b && typeof b === 'object') ? b : null; }catch(e){ return null; } }
+  function readEv(k){ try{ var b = JSON.parse(raw('scsync_ev_' + k) || 'null'); return (b && typeof b === 'object') ? b : {}; }catch(e){ return {}; } }
+  function addEv(k, ids){ var e = readEv(k); ids.forEach(function(i){ e[i] = 1; }); put('scsync_ev_' + k, JSON.stringify(e)); }
   function writeBase(k, arr){ put('scsync_base_' + k, JSON.stringify(mapOf(arr))); }
   function sameSet(a, b){
     if(a.length !== b.length) return false;
@@ -114,7 +116,7 @@ function scSetDeptVal(el, v){
   }
 
   /* Gabung 3 arah: L = lokal sekarang, R = cloud sekarang, B = basis (id->hash) saat terakhir tersinkron */
-  function merge(L, R, B){
+  function merge(L, R, B, EV){
     var lm = new Map(), rm = new Map(), out = [], seen = {};
     L.forEach(function(r){ lm.set(idOf(r), r); });
     R.forEach(function(r){ rm.set(idOf(r), r); });
@@ -129,6 +131,7 @@ function scSetDeptVal(el, v){
     rm.forEach(function(rr, id){
       if(seen[id]) return;
       if(B && has(B, id)) return;                                         /* dihapus di perangkat ini */
+      if(EV && has(EV, id)) return;                                       /* dibuang lokal untuk hemat ruang */
       out.push(rr);                                                       /* baru dari perangkat lain */
     });
     if(out.every(function(r){ return r && typeof r.createdAt === 'string'; })){
@@ -147,7 +150,7 @@ function scSetDeptVal(el, v){
       if(rv !== null && rv !== lv) return { local: rv };
       return {};
     }
-    var m = merge(L, R, readBase(k)), out = { base: m };
+    var m = merge(L, R, readBase(k), readEv(k)), out = { base: m };
     if(!(lv === null && m.length === 0) && !sameSet(m, L)) out.local = JSON.stringify(m);
     if((rv === null) ? m.length > 0 : !sameSet(m, R)){
       /* kirim selisih saja (tambah/ubah + hapus untuk admin), sesuai RLS */
@@ -236,8 +239,49 @@ function scSetDeptVal(el, v){
       });
   }
 
-  proto.setItem = function(k){
-    var r = oSet.apply(this, arguments);
+  /* ===== Hemat ruang browser karyawan =====
+     Saat penyimpanan penuh, buang SALINAN LOKAL laporan lama yang sudah aman di cloud (bulan lalu dulu).
+     Data di cloud tidak disentuh (karyawan tidak pernah mengirim perintah hapus), data yang belum terkirim tidak pernah dibuang. */
+  var EVICT_KEYS = ['p3k_wellness_records','p3k_usage_records','p3k_insp_records','p3k_refill_records','p3k_fatigue_records'];
+  function isQuota(e){ return e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
+  function safeRec(k, r){ var B = readBase(k); return !!(B && r && has(B, idOf(r)) && B[idOf(r)] === h(JSON.stringify(r))); }
+  function monthOf(r){ return String(r && r.createdAt || '').slice(0, 7); }
+  function makeRoom(k, v){
+    if(rlsInfo.role === 'admin') return null;
+    var thisM = new Date().toISOString().slice(0, 7), cands = [], arrs = {};
+    EVICT_KEYS.forEach(function(key){
+      var a = key === k ? parseArr(v) : parseArr(raw(key));
+      if(!a) return; arrs[key] = a;
+      a.forEach(function(r){ if(safeRec(key, r)) cands.push({ key: key, id: idOf(r), cur: monthOf(r) >= thisM ? 1 : 0, t: String(r.createdAt || ''), n: JSON.stringify(r).length }); });
+    });
+    cands.sort(function(a, b){ return a.cur - b.cur || (b.n > 60000 ? 1 : 0) - (a.n > 60000 ? 1 : 0) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0); });
+    var gone = {}, i = 0, out = v;
+    while(i < cands.length){
+      var step = Math.min(cands.length - i, 4), cut = cands.slice(i, i + step); i += step;
+      cut.forEach(function(c){ (gone[c.key] = gone[c.key] || {})[c.id] = 1; });
+      var ok = true;
+      Object.keys(gone).forEach(function(key){
+        var nv = JSON.stringify(arrs[key].filter(function(r){ return !gone[key][idOf(r)]; }));
+        if(key === k){ out = nv; return; }
+        try{ oSet.call(ls, key, nv); }catch(e){ ok = false; }
+      });
+      if(ok){
+        try{ oSet.call(ls, k, out); }catch(e){ continue; }
+        Object.keys(gone).forEach(function(key){ addEv(key, Object.keys(gone[key])); });
+        return out;
+      }
+    }
+    return null;
+  }
+  proto.setItem = function(k, v){
+    var r;
+    try{ r = oSet.apply(this, arguments); }
+    catch(e){
+      if(this === ls && isQuota(e) && EVICT_KEYS.indexOf(String(k)) > -1 && makeRoom(String(k), String(v)) !== null){
+        markDirty(String(k)); return;
+      }
+      throw e;
+    }
     if(this === ls && isSynced(k)) markDirty(String(k));
     return r;
   };
@@ -1907,7 +1951,11 @@ var t=setTimeout(done,1400);w.addEventListener('click',function(){clearTimeout(t
    <button type="button" data-mod="fatigue" data-anchor="ft-a">Data &amp; Laporan Mandiri</button>
    <button type="button" data-mod="fatigue" data-anchor="ft-b">Test &amp; Pemeriksaan</button>
   </div></div></div>
- <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">04</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.09H21a2 2 0 1 1 0 4h-.09c-.65.07-1.18.49-1.44 1.09z"/></svg></span>Akses &amp; Pengaturan<span class="ar" aria-hidden="true"></span></button>
+ <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">04</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></span>Poster Kesehatan<span class="ar" aria-hidden="true"></span></button>
+  <div class="acc-b"><div>
+   <button type="button" data-act="poster">Semua Poster Health Info</button>
+  </div></div></div>
+ <div class="acc"><button type="button" class="acc-h" aria-expanded="false"><span class="sb-num">05</span><span class="ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.44 1.09H21a2 2 0 1 1 0 4h-.09c-.65.07-1.18.49-1.44 1.09z"/></svg></span>Akses &amp; Pengaturan<span class="ar" aria-hidden="true"></span></button>
   <div class="acc-b"><div>
    <a href="/dashboard.html">Dashboard Admin</a>
    <button type="button" data-act="send">Kirim Data ke Admin</button>
@@ -1957,6 +2005,86 @@ var t=setTimeout(done,1400);w.addEventListener('click',function(){clearTimeout(t
    </button>
   </div>
  </div>
+
+<div id="scPoster" class="no-print" hidden></div>
+<style>
+header.site-header .lp-nav{display:none!important}
+#scPoster{display:block;margin:14px 0;text-align:center}
+#scPoster[hidden]{display:none!important}
+#scPoster figure{margin:0}
+#scPoster img{max-width:100%;max-height:75vh;border-radius:16px}
+#scPoster figcaption{font-weight:700;margin-top:8px}
+#scPoster .sm{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:2px}
+#scPoster .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+#scPoster button,#scPosAll button,.scPosNav{font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+#scPoster button:hover,#scPosAll button:hover,.scPosNav:hover{border-color:var(--coral);color:var(--coral-dark,var(--coral))}
+#scPosAll{position:fixed;inset:0;z-index:9500;background:var(--bg,#0b0d09);color:var(--ink);overflow:auto;padding:16px}
+#scPosAll[hidden]{display:none!important}
+#scPosAll .in{max-width:560px;margin:auto}
+#scPosAll figure{margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card);text-align:center}
+#scPosAll img{max-width:100%;max-height:60vh;border-radius:12px}
+#scPosAll figcaption{font-weight:700;margin:8px 0 2px}
+#scPosAll .sm{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+#scPosAll .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+</style>
+<div id="scPosAll" class="no-print" hidden><div class="in"><button type="button" id="scPosX">← Kembali</button><h2>Poster Kesehatan</h2><p class="sm">Semua poster Health Info. Poster yang terakhir dibagikan tampil di halaman utama.</p><div id="scPosL"></div></div></div>
+<script>
+(function(){
+var BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function ld(){var a;try{a=JSON.parse(localStorage.getItem('p3k_poster_records'))||[]}catch(e){a=[]}return a.filter(function(r){return /^data:image\/(jpeg|png);base64,/.test(r.img)})}
+function last(r){var l=(r.sharedLog||[]).slice().sort();return l.length?l[l.length-1]:''}
+function tgl(x){if(!x)return '';var p=x.split('-');return +p[2]+' '+BLN[+p[1]-1]+' '+p[0]}
+function fname(r){return 'Poster_'+((r.judul||'Health_Info').replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'')||'Health_Info')+(/^data:image\/png/.test(r.img)?'.png':'.jpg')}
+function unduh(r){var a=document.createElement('a');a.href=r.img;a.download=fname(r);document.body.appendChild(a);a.click();a.remove()}
+function salin(t){
+  function old(){var x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();return ok}
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(function(){return true},function(){return old()});
+  return Promise.resolve(old());
+}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function card(r,showAct){
+  var f=el('figure'), im=new Image();
+  im.src=r.img; im.alt=r.judul||'Poster Occupational Health'; f.appendChild(im);
+  var c=el('figcaption',null,r.judul||''); f.appendChild(c);
+  var l=last(r); f.appendChild(el('div','sm',l?'Dibagikan '+tgl(l):'Belum dibagikan'));
+  if(showAct){
+    var d=el('div','act'), b1=el('button',null,'⬇️ Unduh poster'), b2=el('button',null,'📋 Salin narasi');
+    b1.type=b2.type='button'; b1.onclick=function(){unduh(r)};
+    b2.onclick=function(){salin(r.narasi||r.judul||'').then(function(ok){b2.textContent=ok?'✓ Tersalin':'Gagal menyalin';setTimeout(function(){b2.textContent='📋 Salin narasi'},1800)})};
+    d.appendChild(b1); if(r.narasi)d.appendChild(b2); f.appendChild(d);
+  }
+  return f;
+}
+function tampil(){
+  var all=ld(), w=document.getElementById('scPoster'),
+      sig=all.map(function(r){return r.id+':'+(r.sharedLog||[]).join('.')}).join();
+  if(w.dataset.sig!==sig){
+    w.dataset.sig=sig; w.innerHTML='';
+    var sh=all.filter(function(r){return last(r)}).sort(function(a,b){return last(b)<last(a)?-1:last(b)>last(a)?1:(b.createdAt||'')<(a.createdAt||'')?-1:1})[0];
+    if(sh){
+      w.appendChild(card(sh,false));
+      var d=el('div','act'), b=el('button',null,'🖼️ Poster lainnya ('+all.length+')');
+      b.type='button'; b.onclick=buka; d.appendChild(b);
+      var u=el('button',null,'⬇️ Unduh poster'); u.type='button'; u.onclick=function(){unduh(sh)}; d.appendChild(u);
+      w.appendChild(d);
+    }
+    w.hidden=!w.children.length;
+    nav(all.length);
+  }
+}
+function buka(){
+  var L=document.getElementById('scPosL'); L.innerHTML='';
+  ld().sort(function(a,b){var x=last(a),y=last(b);return x<y?1:x>y?-1:((b.createdAt||'')>(a.createdAt||'')?1:-1)}).forEach(function(r){L.appendChild(card(r,true))});
+  if(!L.children.length)L.appendChild(el('p','sm','Belum ada poster.'));
+  document.getElementById('scPosAll').hidden=false;
+}
+function nav(){}
+window.scOpenPoster=buka;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-act="poster"]');if(b){buka();if(window.innerWidth<1100){var o=document.getElementById('sbOverlay');if(o)o.click()}}});
+document.getElementById('scPosX').onclick=function(){document.getElementById('scPosAll').hidden=true};
+tampil(); window.addEventListener('storage',tampil); setInterval(tampil,3000);
+})();
+</script>
  <div class="lp-copy" data-speed=".10" style="display:none">
   <div class="lp-info" id="lpInfo">
    <div class="lp-info-top"><div class="lp-info-l"><small>Peserta Wellness Program terdaftar</small><small id="lpBulan">Bulan ini</small></div><div class="lp-n" id="lpPeserta">0</div></div>
