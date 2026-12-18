@@ -6,8 +6,8 @@
 //    sehingga dua orang yang menyimpan bersamaan TIDAK lagi saling menimpa.
 //  - Data lama di KV (d:<kunci> / semua_data_scoh) otomatis disalin sekali ke Durable Object.
 //    KV tidak dihapus (jadi cadangan).
-//  - /api/sync-all WAJIB membawa kode akses karyawan (header X-SC-Key = secret EMPLOYEE_KEY)
-//    atau login admin (dari situs sendiri). Percobaan gagal dibatasi lajunya.
+//  - /api/sync-all untuk karyawan TIDAK memakai kode akses lagi (secret EMPLOYEE_KEY tidak dipakai);
+//    admin tetap lewat login (dari situs sendiri). Permintaan cross-site ditolak.
 //  - Seluruh /dashboard* dikunci Basic Auth (butuh "run_worker_first": true di wrangler.jsonc).
 //  - Cadangan otomatis tiap hari (Cron Trigger) ke KV, disimpan HARI_SIMPAN hari. Kelola di /dashboard/cadangan.
 //    Cadangan TIDAK menyertakan foto Wellness (strava/selfie) agar kecil.
@@ -640,9 +640,9 @@ function dariSitusSendiri(request, url) {
   return false;
 }
 
-// Akses ke API: (a) kode akses karyawan yang cocok dengan secret EMPLOYEE_KEY (atau EMPLOYEE_KEY_PREVIOUS saat rotasi),
-// atau (b) admin yang login Basic Auth DAN permintaan berasal dari situs sendiri (mencegah CSRF).
-// Permintaan browser cross-site selalu ditolak. Bila EMPLOYEE_KEY belum diset, jalur (a) tertutup.
+// Akses ke API: (a) admin yang login Basic Auth DAN permintaan berasal dari situs sendiri (mencegah CSRF),
+// atau (b) karyawan TANPA kode akses (EMPLOYEE_KEY tidak dipakai lagi).
+// Permintaan browser cross-site selalu ditolak.
 async function resolveRlsContext(request, env, url) {
   const site = request.headers.get("Sec-Fetch-Site");
   if (site === "cross-site") return null;
@@ -651,15 +651,9 @@ async function resolveRlsContext(request, env, url) {
     return { role: "admin", company: "ALL", keyStatus: "admin" };
   }
 
-  const kodeRaw = request.headers.get("X-SC-Key");
-  const kode = typeof kodeRaw === "string" ? kodeRaw.trim() : "";
-  if (kode && env.EMPLOYEE_KEY && (await samaAman(kode, String(env.EMPLOYEE_KEY).trim()))) {
-    return { role: "employee", company: normalizeCompany(request.headers.get("X-SC-Company")), keyStatus: "active" };
-  }
-  if (kode && env.EMPLOYEE_KEY_PREVIOUS && (await samaAman(kode, String(env.EMPLOYEE_KEY_PREVIOUS).trim()))) {
-    return { role: "employee", company: normalizeCompany(request.headers.get("X-SC-Company")), keyStatus: "rotating" };
-  }
-  return null;
+  // Kode akses karyawan DIHAPUS: siapa pun yang membuka halaman karyawan (same-origin) diperlakukan sebagai karyawan.
+  // Hak admin tetap hanya lewat login Basic Auth di atas.
+  return { role: "employee", company: normalizeCompany(request.headers.get("X-SC-Company")), keyStatus: "open" };
 }
 
 async function cekAkses(request, env, url) {
