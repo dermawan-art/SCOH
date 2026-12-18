@@ -8416,11 +8416,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 <style id="homeOnlyCss">
-/* Kartu ringkasan (Wellness, Tren, Isi Ulang, Fatigue, Rencana Kerja, dst.) hanya di halaman utama.
-   Saat sub-halaman/program dibuka (daftar program tersembunyi), kartu disembunyikan. */
-html body.mk-auth:has(.sc-menu.sc-hide) #mkStats.mk-homegrid,
-html body.mk-auth:has(.sc-menu.sc-hide) #mkTop,
-html body.mk-auth.sc-md:has(.sc-menu.sc-hide) #mkStats.mk-homegrid{display:none!important}
+/* Statistik (kartu ringkasan & statistik per kelompok) hanya tampil di halaman utama.
+   Saat sebuah kegiatan dibuka (daftar program tersembunyi), hanya isi kegiatannya yang tampil. */
+html body.mk-auth:has(.sc-menu.sc-hide) #mkStats#mkStats,
+html body.mk-auth.sc-md:has(.sc-menu.sc-hide) #mkStats#mkStats{display:none!important}
 </style>
+
 </body>
 </html>
