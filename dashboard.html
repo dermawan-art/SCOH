@@ -1432,22 +1432,23 @@ body.rk-sb-open #rkSbEdge{opacity:0;pointer-events:none}
     <strong id="rSignPlacePreview">Site Kawasi</strong>, <span id="rSignDatePreview">…………………</span>
    </div>
 
-   <div class="grid-3" style="margin-top:10px">
+   <div style="margin-top:10px;max-width:440px">
     <div>
      <div class="sig-box">
       <div class="sig-head">
-       <span>Diserahkan Oleh (Wajib)</span>
+       <span>Permintaan Oleh (Wajib)</span>
        <button type="button" class="btn sm outline" onclick="clearRefillSig('handed')">Hapus TTD</button>
       </div>
       <canvas id="rHandedSigCanvas" class="sig-canvas-sm" style="height:125px" width="420" height="125"></canvas>
       <div class="refill-sig-preview" id="rHandedNameLabel">Nama yang menyerahkan</div>
      </div>
      <div class="field" style="margin-top:8px">
-      <label for="rHandedBy">Nama Diserahkan Oleh</label>
-      <input id="rHandedBy" placeholder="Nama lengkap yang menyerahkan" oninput="updateRefillSignNames();saveRefillDraftSilent()">
+      <label for="rHandedBy">Nama Permintaan Oleh</label>
+      <input id="rHandedBy" placeholder="Nama lengkap pemohon" oninput="updateRefillSignNames();saveRefillDraftSilent()">
      </div>
     </div>
 
+    <div style="display:none" aria-hidden="true">
     <div>
      <div class="sig-box">
       <div class="sig-head">
@@ -1476,6 +1477,7 @@ body.rk-sb-open #rkSbEdge{opacity:0;pointer-events:none}
       <label for="rApprovedBy">Nama Disetujui Oleh</label>
       <input id="rApprovedBy" placeholder="Nama lengkap penyetuju (opsional)" oninput="updateRefillSignNames();saveRefillDraftSilent()">
      </div>
+    </div>
     </div>
    </div>
   </div>
@@ -3779,8 +3781,8 @@ function saveRefillRecord(){
  if(knownLoc.length && !knownLoc.some(v => v.toLowerCase() === meta.location.toLowerCase())){
   if(!confirm("Lokasi \"" + meta.location + "\" belum terdaftar sebagai lokasi kotak P3K " + meta.company + " (" + refillSiteFor(meta.company) + ").\n\nTetap simpan permintaan ini?")) return;
  }
- if(!meta.handedBy){alert("Mohon isi nama pada kolom Diserahkan Oleh.");$("rHandedBy").focus();return;}
- if(!meta.handedSignature){alert("Mohon bubuhkan tanda tangan pada kolom Diserahkan Oleh.");return;}
+ if(!meta.handedBy){alert("Mohon isi nama pada kolom Permintaan Oleh.");$("rHandedBy").focus();return;}
+ if(!meta.handedSignature){alert("Mohon bubuhkan tanda tangan pada kolom Permintaan Oleh.");return;}
 
  const records = getRefillRecords();
  const newRec = {
@@ -3887,36 +3889,29 @@ function generateOfficialRefillFormHTML(rec){
    </div>
 
    <table class="tbp-refill-sign-table">
-    <thead>
-     <tr>
-      <th style="width:33.33%">Diserahkan Oleh</th>
-      <th style="width:33.33%">Diterima Oleh</th>
-      <th style="width:33.34%">Disetujui Oleh</th>
-     </tr>
-    </thead>
-    <tbody>
-     <tr>
-      <td>
-       <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Diserahkan" style="max-height:62px;max-width:150px;">` : ""}
-       </div>
-       <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.handedBy || "")}</div>
-      </td>
-      <td>
-       <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.receivedSignature ? `<img src="${rec.receivedSignature}" alt="TTD Diterima" style="max-height:62px;max-width:150px;">` : ""}
-       </div>
-       <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.receivedBy || "")}</div>
-      </td>
-      <td>
-       <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Disetujui" style="max-height:62px;max-width:150px;">` : ""}
-       </div>
-       <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.approvedBy || "")}</div>
-      </td>
-     </tr>
-    </tbody>
-   </table>
+     <thead>
+      <tr>
+       <th style="width:50%">Permintaan Oleh</th>
+       <th style="width:50%">Persetujuan Oleh</th>
+      </tr>
+     </thead>
+     <tbody>
+      <tr>
+       <td>
+        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
+         ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Permintaan" style="max-height:62px;max-width:150px;">` : ""}
+        </div>
+        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.handedBy || "")}</div>
+       </td>
+       <td>
+        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
+         ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Persetujuan" style="max-height:62px;max-width:150px;">` : ""}
+        </div>
+        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.approvedBy || "")}</div>
+       </td>
+      </tr>
+     </tbody>
+    </table>
   </div>
  `;
 }
@@ -4045,9 +4040,9 @@ function renderRefillDashboard(){
     <div style="font-size:11.5px;color:var(--ink-light);margin-top:3px">${escapeHTML(previewNames || "-")}${escapeHTML(extraCount)}</div>
    </td>
    <td>
-    <div style="margin-bottom:3px">${rec.approvedAt && rec.approvedSignature ? `<span class="status-pill pill-approved">✓ Disetujui MD: ${escapeHTML(rec.approvedBy || "-")}</span>` : `<span class="status-pill pill-pending">Menunggu TTD &amp; Persetujuan MD</span>`}</div>
-    <div style="font-size:11px;color:var(--muted)">Diterima: ${escapeHTML(rec.receivedBy || "-")} ${rec.receivedSignature ? "✓" : ""} | Disetujui: ${escapeHTML(rec.approvedBy || "-")} ${rec.approvedSignature ? "✓" : ""}</div>
-   </td>
+    <div style="margin-bottom:3px">${rec.handedSignature ? `<span class="status-pill pill-approved">✓ Permintaan: ${escapeHTML(rec.handedBy || "-")}</span>` : `<span class="status-pill pill-pending">Belum TTD Permintaan</span>`}</div>
+     <div>${rec.approvedAt && rec.approvedSignature ? `<span class="status-pill pill-approved">✓ Persetujuan MD: ${escapeHTML(rec.approvedBy || "-")}</span>` : `<span class="status-pill pill-pending">Menunggu Persetujuan MD</span>`}</div>
+    </td>
    <td class="no-print">
     <div class="action-cell">
      ${isMDUser() ? `<button type="button" class="btn sm blue" onclick="openRefillSign('${rec.id}')">${rec.approvedAt ? "✍ Ubah TTD" : "✍ TTD &amp; Setujui"}</button>` : ""}
@@ -4092,20 +4087,15 @@ function viewRefillDetail(id){
     <tbody>${rowsHTML}</tbody>
    </table>
   </div>
-  <div class="grid-3">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
    <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diserahkan Oleh</div>
-    ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Diserahkan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Permintaan Oleh</div>
+    ${rec.handedSignature ? `<img src="${rec.handedSignature}" alt="TTD Permintaan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.handedBy || "-")}</div>
    </div>
    <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diterima Oleh</div>
-    ${rec.receivedSignature ? `<img src="${rec.receivedSignature}" alt="TTD Diterima" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
-    <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.receivedBy || "-")}</div>
-   </div>
-   <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Disetujui Oleh</div>
-    ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Disetujui" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Persetujuan Oleh</div>
+    ${rec.approvedSignature ? `<img src="${rec.approvedSignature}" alt="TTD Persetujuan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.approvedBy || "-")}</div>
    </div>
   </div>
@@ -4167,7 +4157,7 @@ function exportRefillRecordsCSV(){
   ["Tanggal Ekspor", today],
   ["Total Permintaan", records.length],
   [],
-  ["No", "Tanggal Permintaan", "Periode", "Perusahaan", "Lokasi Kotak P3K", "PIC", "Site", "Daftar Item Diminta", "Diserahkan Oleh", "Diterima Oleh", "Disetujui Oleh"],
+  ["No", "Tanggal Permintaan", "Periode", "Perusahaan", "Lokasi Kotak P3K", "PIC", "Site", "Daftar Item Diminta", "Permintaan Oleh", "Persetujuan Oleh"],
   ...records.map((r, i) => {
    const itemsSummary = (r.rows || [])
     .filter(it => it.name)
@@ -4183,7 +4173,6 @@ function exportRefillRecordsCSV(){
     refillSiteFor(r.company),
     itemsSummary,
     r.handedBy || "",
-    r.receivedBy || "",
     r.approvedBy || ""
    ];
   })
@@ -5761,12 +5750,10 @@ try{renderFatigueArea()}catch(e){}
 </script>
 <div id="rfSignModal" class="modal-backdrop hidden no-print" onclick="if(event.target===this)closeRefillSign()">
  <div class="modal" style="max-width:1000px;width:96vw">
-  <div class="modal-header"><h3>✍ TTD &amp; Persetujuan MD — Permintaan Isi Ulang Kotak P3K</h3><button type="button" class="btn sm outline" onclick="closeRefillSign()">Tutup ✕</button></div>
+  <div class="modal-header"><h3>✍ Persetujuan MD — Permintaan Isi Ulang Kotak P3K</h3><button type="button" class="btn sm outline" onclick="closeRefillSign()">Tutup ✕</button></div>
   <div id="rfSignInfo" class="info-box" style="margin-top:0;margin-bottom:12px"></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
-   <div class="field"><label for="rfsHanded">Diserahkan Oleh (Nama)</label><input id="rfsHanded" placeholder="Nama yang menyerahkan"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Diserahkan</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigH')">Hapus TTD</button></div><canvas id="rfsSigH" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
-   <div class="field"><label for="rfsReceived">Diterima Oleh (Nama)</label><input id="rfsReceived" placeholder="Nama penerima"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Diterima</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigR')">Hapus TTD</button></div><canvas id="rfsSigR" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
-   <div class="field"><label for="rfsApproved">Disetujui Oleh (Nama) *</label><input id="rfsApproved" placeholder="Nama MD"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Disetujui *</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigA')">Hapus TTD</button></div><canvas id="rfsSigA" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
+   <div class="field"><label for="rfsApproved">Persetujuan Oleh (Nama) *</label><input id="rfsApproved" placeholder="Nama MD"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Persetujuan *</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigA')">Hapus TTD</button></div><canvas id="rfsSigA" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
   </div>
   <div class="actions" style="justify-content:flex-end"><button type="button" class="btn outline" onclick="closeRefillSign()">Batal</button><button type="button" class="btn outline" onclick="saveRefillSign(true)">Setujui &amp; Cetak</button><button type="button" class="btn primary" onclick="saveRefillSign(false)">Setujui &amp; Simpan</button></div>
  </div>
@@ -5775,7 +5762,7 @@ try{renderFatigueArea()}catch(e){}
 /* ---- TTD & Persetujuan Isi Ulang: hanya akun MD ---- */
 (function(){
 var $$=function(i){return document.getElementById(i)},cur=null;
-var P=[['rfsHanded','rfsSigH','handedBy','handedSignature'],['rfsReceived','rfsSigR','receivedBy','receivedSignature'],['rfsApproved','rfsSigA','approvedBy','approvedSignature']];
+var P=[['rfsApproved','rfsSigA','approvedBy','approvedSignature']];
 P.forEach(function(m){sigPads[m[1]]={drawing:false,signed:false,lastPt:null};attachCanvasEvents(m[1])});
 window.openRefillSign=function(id){if(!isMDUser()){showToast('TTD & persetujuan isi ulang hanya untuk akun MD.',true);return}
  var rec=getRefillRecords().find(function(r){return r.id===id});if(!rec)return;cur=id;
@@ -5783,12 +5770,11 @@ window.openRefillSign=function(id){if(!isMDUser()){showToast('TTD & persetujuan 
  $$('rfSignInfo').innerHTML='<b>'+escapeHTML(rec.location||'-')+'</b> • '+escapeHTML(rec.company||'PT TBP')+' • PIC: '+escapeHTML(rec.pic||'-')+' • '+escapeHTML(formatDateID(rec.date))+'<br>'+items.length+' item: '+escapeHTML(items.map(function(r){return r.name+(r.qty?' ('+r.qty+' '+(r.unit||'')+')':'')}).join(', ')||'-');
  P.forEach(function(m){$$(m[0]).value=rec[m[2]]||'';loadSigToCanvas(m[1],rec[m[3]]||'')});
  if(!$$('rfsApproved').value){var u=getCurrentUser();$$('rfsApproved').value=u?u.name:''}
- if(!$$('rfsHanded').value)$$('rfsHanded').value=rec.pic||'';
  $$('rfSignModal').classList.remove('hidden')};
 window.closeRefillSign=function(){cur=null;$$('rfSignModal').classList.add('hidden')};
 window.saveRefillSign=function(thenPrint){if(!cur||!isMDUser())return;
  var nm=$$('rfsApproved').value.trim(),sg=getSigDataURL('rfsSigA');
- if(!nm||!sg){showToast('Mohon isi nama dan tanda tangan Disetujui Oleh.',true);return}
+ if(!nm||!sg){showToast('Mohon isi nama dan tanda tangan Persetujuan Oleh.',true);return}
  var list=getRefillRecords(),rec=list.find(function(r){return r.id===cur});if(!rec)return;
  P.forEach(function(m){rec[m[2]]=$$(m[0]).value.trim();rec[m[3]]=getSigDataURL(m[1])});
  rec.approvedAt=new Date().toISOString();rec.updatedAt=rec.approvedAt;
@@ -5910,11 +5896,10 @@ function generateOfficialRefillFormHTML(rec){
   <div style="${base}${sans}width:85%;margin:40px auto 4px;text-align:right;font-size:11.5px;padding-right:22px;">${escapeHTML(site)}, ${date}</div>
   <table style="width:85%;margin:0 auto;border-collapse:collapse;table-layout:fixed;min-width:0;">
    <thead><tr>
-    <th style="${B}${base}${serif}width:33.33%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Diserahkan Oleh</th>
-    <th style="${B}${base}${serif}width:33.33%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Diterima Oleh</th>
-    <th style="${B}${base}${serif}width:33.34%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Disetujui Oleh</th>
+    <th style="${B}${base}${serif}width:50%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Permintaan Oleh</th>
+    <th style="${B}${base}${serif}width:50%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Persetujuan Oleh</th>
    </tr></thead>
-   <tbody><tr>${sigCell(rec.handedSignature, rec.handedBy, "TTD Diserahkan")}${sigCell(rec.receivedSignature, rec.receivedBy, "TTD Diterima")}${sigCell(rec.approvedSignature, rec.approvedBy, "TTD Disetujui")}</tr></tbody>
+   <tbody><tr>${sigCell(rec.handedSignature, rec.handedBy, "TTD Permintaan")}${sigCell(rec.approvedSignature, rec.approvedBy, "TTD Persetujuan")}</tr></tbody>
   </table>
  </div>`;
 }
@@ -7140,12 +7125,12 @@ body:not(.sc-md) .md-note{display:none}
  var DESC={peserta:"Lihat daftar peserta",fatigue:"Riwayat, TTD Mengetahui, dan cetak",inspeksi:"Daftar checklist, persetujuan, dan ekspor",kotak:"Daftar kotak P3K dan cetak QR"};
  var lock1=lock;lock=function(){lock1();if(!md())return;Object.keys(DESC).forEach(function(k){var e=document.querySelector('.sc-menu [data-sec="'+k+'"] span');if(e&&e.textContent!==DESC[k])e.textContent=DESC[k]})};
  lock();new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});
- /* isi ulang: MD hanya mengisi "Disetujui", kolom lain tidak disentuh */
+ /* isi ulang: MD hanya mengisi "Persetujuan Oleh"; TTD Permintaan Oleh dari karyawan tidak disentuh */
  var cur=null,open=window.openRefillSign;
  window.openRefillSign=function(id){cur=id;return open.apply(this,arguments)};
  window.saveRefillSign=function(thenPrint){if(!md()||!cur)return;
   var nm=document.getElementById("rfsApproved").value.trim(),sg=getSigDataURL("rfsSigA");
-  if(!nm||!sg){showToast("Mohon isi nama dan tanda tangan Disetujui Oleh.",true);return}
+  if(!nm||!sg){showToast("Mohon isi nama dan tanda tangan Persetujuan Oleh.",true);return}
   var list=getRefillRecords(),rec=list.find(function(r){return r.id===cur});if(!rec)return;
   rec.approvedBy=nm;rec.approvedSignature=sg;rec.approvedAt=rec.updatedAt=new Date().toISOString();
   try{localStorage.setItem("p3k_refill_records",JSON.stringify(list))}catch(e){showToast("Penyimpanan browser penuh.",true);return}
