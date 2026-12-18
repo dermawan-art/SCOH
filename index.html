@@ -4660,8 +4660,6 @@ function saveRefillRecord(){
  if(knownLoc.length && !knownLoc.some(v => v.toLowerCase() === meta.location.toLowerCase())){
   if(!confirm("Lokasi \"" + meta.location + "\" belum terdaftar sebagai lokasi kotak P3K " + meta.company + " (" + refillSiteFor(meta.company) + ").\n\nTetap simpan permintaan ini?")) return;
  }
- if(!meta.handedBy){alert("Mohon isi nama pada kolom Diserahkan Oleh.");$("rHandedBy").focus();return;}
- if(!meta.handedSignature){alert("Mohon bubuhkan tanda tangan pada kolom Diserahkan Oleh.");return;}
 
  const records = getRefillRecords();
  const newRec = {
