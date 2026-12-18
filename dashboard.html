@@ -4041,11 +4041,11 @@ function renderRefillDashboard(){
    </td>
    <td>
     <div style="margin-bottom:3px">${rec.handedSignature ? `<span class="status-pill pill-approved">✓ Permintaan: ${escapeHTML(rec.handedBy || "-")}</span>` : `<span class="status-pill pill-pending">Belum TTD Permintaan</span>`}</div>
-     <div>${rec.approvedAt && rec.approvedSignature ? `<span class="status-pill pill-approved">✓ Persetujuan MD: ${escapeHTML(rec.approvedBy || "-")}</span>` : `<span class="status-pill pill-pending">Menunggu Persetujuan MD</span>`}</div>
+     <div>${rec.approvedAt && rec.approvedSignature ? `<span class="status-pill pill-approved">✓ Persetujuan: ${escapeHTML(rec.approvedBy || "-")}</span>` : `<span class="status-pill pill-pending">Menunggu Persetujuan</span>`}</div>
     </td>
    <td class="no-print">
     <div class="action-cell">
-     ${isMDUser() ? `<button type="button" class="btn sm blue" onclick="openRefillSign('${rec.id}')">${rec.approvedAt ? "✍ Ubah TTD" : "✍ TTD &amp; Setujui"}</button>` : ""}
+     ${isDashboardAuthorized() ? `<button type="button" class="btn sm blue" onclick="openRefillSign('${rec.id}')">${rec.approvedAt ? "✍ Ubah TTD" : "✍ TTD &amp; Setujui"}</button>` : ""}
      <button type="button" class="btn sm outline" onclick="viewRefillDetail('${rec.id}')">Detail</button>
      <button type="button" class="btn sm primary" onclick="printRefillById('${rec.id}')">🖨 Cetak Satuan</button>
      <button type="button" class="btn sm blue" onclick="scPdf(function(){printRefillById('${rec.id}')},'Permintaan-Isi-Ulang-P3K','portrait')">⬇ PDF</button>
@@ -5750,10 +5750,10 @@ try{renderFatigueArea()}catch(e){}
 </script>
 <div id="rfSignModal" class="modal-backdrop hidden no-print" onclick="if(event.target===this)closeRefillSign()">
  <div class="modal" style="max-width:1000px;width:96vw">
-  <div class="modal-header"><h3>✍ Persetujuan MD — Permintaan Isi Ulang Kotak P3K</h3><button type="button" class="btn sm outline" onclick="closeRefillSign()">Tutup ✕</button></div>
+  <div class="modal-header"><h3>✍ Persetujuan — Permintaan Isi Ulang Kotak P3K</h3><button type="button" class="btn sm outline" onclick="closeRefillSign()">Tutup ✕</button></div>
   <div id="rfSignInfo" class="info-box" style="margin-top:0;margin-bottom:12px"></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
-   <div class="field"><label for="rfsApproved">Persetujuan Oleh (Nama) *</label><input id="rfsApproved" placeholder="Nama MD"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Persetujuan *</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigA')">Hapus TTD</button></div><canvas id="rfsSigA" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
+   <div class="field"><label for="rfsApproved">Persetujuan Oleh (Nama) *</label><input id="rfsApproved" placeholder="Nama penyetuju"><div class="sig-box" style="margin-top:8px;padding:10px"><div class="sig-head"><span>TTD Persetujuan *</span><button type="button" class="btn sm outline" onclick="clearSig('rfsSigA')">Hapus TTD</button></div><canvas id="rfsSigA" class="sig-canvas-sm" width="500" height="150"></canvas></div></div>
   </div>
   <div class="actions" style="justify-content:flex-end"><button type="button" class="btn outline" onclick="closeRefillSign()">Batal</button><button type="button" class="btn outline" onclick="saveRefillSign(true)">Setujui &amp; Cetak</button><button type="button" class="btn primary" onclick="saveRefillSign(false)">Setujui &amp; Simpan</button></div>
  </div>
@@ -5764,7 +5764,7 @@ try{renderFatigueArea()}catch(e){}
 var $$=function(i){return document.getElementById(i)},cur=null;
 var P=[['rfsApproved','rfsSigA','approvedBy','approvedSignature']];
 P.forEach(function(m){sigPads[m[1]]={drawing:false,signed:false,lastPt:null};attachCanvasEvents(m[1])});
-window.openRefillSign=function(id){if(!isMDUser()){showToast('TTD & persetujuan isi ulang hanya untuk akun MD.',true);return}
+window.openRefillSign=function(id){if(!isDashboardAuthorized()){showToast('Silakan login dashboard untuk TTD & persetujuan isi ulang.',true);return}
  var rec=getRefillRecords().find(function(r){return r.id===id});if(!rec)return;cur=id;
  var items=(rec.rows||[]).filter(function(r){return r.name});
  $$('rfSignInfo').innerHTML='<b>'+escapeHTML(rec.location||'-')+'</b> • '+escapeHTML(rec.company||'PT TBP')+' • PIC: '+escapeHTML(rec.pic||'-')+' • '+escapeHTML(formatDateID(rec.date))+'<br>'+items.length+' item: '+escapeHTML(items.map(function(r){return r.name+(r.qty?' ('+r.qty+' '+(r.unit||'')+')':'')}).join(', ')||'-');
@@ -5772,14 +5772,14 @@ window.openRefillSign=function(id){if(!isMDUser()){showToast('TTD & persetujuan 
  if(!$$('rfsApproved').value){var u=getCurrentUser();$$('rfsApproved').value=u?u.name:''}
  $$('rfSignModal').classList.remove('hidden')};
 window.closeRefillSign=function(){cur=null;$$('rfSignModal').classList.add('hidden')};
-window.saveRefillSign=function(thenPrint){if(!cur||!isMDUser())return;
+window.saveRefillSign=function(thenPrint){if(!cur||!isDashboardAuthorized())return;
  var nm=$$('rfsApproved').value.trim(),sg=getSigDataURL('rfsSigA');
  if(!nm||!sg){showToast('Mohon isi nama dan tanda tangan Persetujuan Oleh.',true);return}
  var list=getRefillRecords(),rec=list.find(function(r){return r.id===cur});if(!rec)return;
  P.forEach(function(m){rec[m[2]]=$$(m[0]).value.trim();rec[m[3]]=getSigDataURL(m[1])});
  rec.approvedAt=new Date().toISOString();rec.updatedAt=rec.approvedAt;
  try{localStorage.setItem('p3k_refill_records',JSON.stringify(list))}catch(e){showToast('Penyimpanan browser penuh.',true);return}
- var id=cur;closeRefillSign();renderRefillDashboard();showToast('Permintaan isi ulang disetujui & ditandatangani MD.','ok');
+ var id=cur;closeRefillSign();renderRefillDashboard();showToast('Permintaan isi ulang disetujui & ditandatangani.','ok');
  if(thenPrint)printRefillById(id)};
 })();
 </script>
@@ -7125,16 +7125,16 @@ body:not(.sc-md) .md-note{display:none}
  var DESC={peserta:"Lihat daftar peserta",fatigue:"Riwayat, TTD Mengetahui, dan cetak",inspeksi:"Daftar checklist, persetujuan, dan ekspor",kotak:"Daftar kotak P3K dan cetak QR"};
  var lock1=lock;lock=function(){lock1();if(!md())return;Object.keys(DESC).forEach(function(k){var e=document.querySelector('.sc-menu [data-sec="'+k+'"] span');if(e&&e.textContent!==DESC[k])e.textContent=DESC[k]})};
  lock();new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});
- /* isi ulang: MD hanya mengisi "Persetujuan Oleh"; TTD Permintaan Oleh dari karyawan tidak disentuh */
+ /* isi ulang: MD atau admin mengisi "Persetujuan Oleh"; TTD Permintaan Oleh dari karyawan tidak disentuh */
  var cur=null,open=window.openRefillSign;
  window.openRefillSign=function(id){cur=id;return open.apply(this,arguments)};
- window.saveRefillSign=function(thenPrint){if(!md()||!cur)return;
+ window.saveRefillSign=function(thenPrint){if(!isDashboardAuthorized()||!cur)return;
   var nm=document.getElementById("rfsApproved").value.trim(),sg=getSigDataURL("rfsSigA");
   if(!nm||!sg){showToast("Mohon isi nama dan tanda tangan Persetujuan Oleh.",true);return}
   var list=getRefillRecords(),rec=list.find(function(r){return r.id===cur});if(!rec)return;
   rec.approvedBy=nm;rec.approvedSignature=sg;rec.approvedAt=rec.updatedAt=new Date().toISOString();
   try{localStorage.setItem("p3k_refill_records",JSON.stringify(list))}catch(e){showToast("Penyimpanan browser penuh.",true);return}
-  var id=cur;closeRefillSign();renderRefillDashboard();showToast("Permintaan isi ulang disetujui & ditandatangani MD.","ok");if(thenPrint)printRefillById(id)};
+  var id=cur;closeRefillSign();renderRefillDashboard();showToast("Permintaan isi ulang disetujui & ditandatangani.","ok");if(thenPrint)printRefillById(id)};
  var h=document.querySelector(".app-head");
  if(h){var p=h.querySelector(".s");var n=document.createElement("p");n.className="s";n.id="mdInfo";p.after(n);
   var up=function(){n.textContent=md()?"Akun MD: data hanya baca, dengan TTD Mengetahui, Menyetujui, dan TTD inspeksi.":"";n.style.display=md()?"":"none"};
@@ -8415,5 +8415,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  window.addEventListener('resize',function(){if(!active())body.classList.remove('rk-sb-open')});
 })();
 </script>
+<style id="homeOnlyCss">
+/* Kartu ringkasan (Wellness, Tren, Isi Ulang, Fatigue, Rencana Kerja, dst.) hanya di halaman utama.
+   Saat sub-halaman/program dibuka (daftar program tersembunyi), kartu disembunyikan. */
+html body.mk-auth:has(.sc-menu.sc-hide) #mkStats.mk-homegrid,
+html body.mk-auth:has(.sc-menu.sc-hide) #mkTop,
+html body.mk-auth.sc-md:has(.sc-menu.sc-hide) #mkStats.mk-homegrid{display:none!important}
+</style>
 </body>
 </html>
