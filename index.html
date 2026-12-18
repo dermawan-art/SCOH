@@ -2320,28 +2320,29 @@ tampil(); window.addEventListener('storage',tampil); setInterval(tampil,3000);
     <button type="button" class="btn danger" onclick="resetRefillForm()">Reset Form</button>
    </div>
 
-   <div class="info-box" style="margin-top:16px">✍ Tanda tangan (Diserahkan / Diterima / Disetujui) dan persetujuan permintaan isi ulang dilakukan oleh <b>MD</b> melalui Dashboard Record. Karyawan cukup mengisi data dan item lalu klik <b>Simpan ke Record Dashboard</b>.</div>
-   <div id="rSignArea" style="display:none" aria-hidden="true">
+   <div class="info-box" style="margin-top:16px">✍ Karyawan mengisi data, item, dan <b>tanda tangan Permintaan Oleh</b>, lalu klik <b>Simpan ke Record Dashboard</b>. <b>Persetujuan Oleh</b> ditandatangani oleh MD melalui Dashboard Record.</div>
+   <div id="rSignArea">
    <div style="text-align:right;margin-top:18px;font-size:13px;color:var(--ink)">
     <strong id="rSignPlacePreview">Site Kawasi</strong>, <span id="rSignDatePreview">…………………</span>
    </div>
 
-   <div class="grid-3" style="margin-top:10px">
+   <div style="margin-top:10px;max-width:440px">
     <div>
      <div class="sig-box">
       <div class="sig-head">
-       <span>Diserahkan Oleh (Wajib)</span>
+       <span>Permintaan Oleh (Wajib)</span>
        <button type="button" class="btn sm outline" onclick="clearRefillSig('handed')">Hapus TTD</button>
       </div>
       <canvas id="rHandedSigCanvas" class="sig-canvas-sm" style="height:125px" width="420" height="125"></canvas>
-      <div class="refill-sig-preview" id="rHandedNameLabel">Nama yang menyerahkan</div>
+      <div class="refill-sig-preview" id="rHandedNameLabel">Nama pemohon</div>
      </div>
      <div class="field" style="margin-top:8px">
-      <label for="rHandedBy">Nama Diserahkan Oleh</label>
-      <input id="rHandedBy" placeholder="Nama lengkap yang menyerahkan" oninput="updateRefillSignNames();saveRefillDraftSilent()">
+      <label for="rHandedBy">Nama Permintaan Oleh</label>
+      <input id="rHandedBy" placeholder="Nama lengkap pemohon" oninput="updateRefillSignNames();saveRefillDraftSilent()">
      </div>
     </div>
 
+    <div style="display:none" aria-hidden="true">
     <div>
      <div class="sig-box">
       <div class="sig-head">
@@ -2370,6 +2371,7 @@ tampil(); window.addEventListener('storage',tampil); setInterval(tampil,3000);
       <label for="rApprovedBy">Nama Disetujui Oleh</label>
       <input id="rApprovedBy" placeholder="Nama lengkap penyetuju (opsional)" oninput="updateRefillSignNames();saveRefillDraftSilent()">
      </div>
+    </div>
     </div>
    </div>
    </div>
@@ -4410,7 +4412,7 @@ function updateRefillSignNames(){
  const h = ($("rHandedBy") ? $("rHandedBy").value.trim() : "");
  const r = ($("rReceivedBy") ? $("rReceivedBy").value.trim() : "");
  const a = ($("rApprovedBy") ? $("rApprovedBy").value.trim() : "");
- if($("rHandedNameLabel"))$("rHandedNameLabel").textContent = h || "Nama yang menyerahkan";
+ if($("rHandedNameLabel"))$("rHandedNameLabel").textContent = h || "Nama pemohon";
  if($("rReceivedNameLabel"))$("rReceivedNameLabel").textContent = r || "Nama penerima (opsional)";
  if($("rApprovedNameLabel"))$("rApprovedNameLabel").textContent = a || "Nama penyetuju (opsional)";
 }
@@ -4660,6 +4662,8 @@ function saveRefillRecord(){
  if(knownLoc.length && !knownLoc.some(v => v.toLowerCase() === meta.location.toLowerCase())){
   if(!confirm("Lokasi \"" + meta.location + "\" belum terdaftar sebagai lokasi kotak P3K " + meta.company + " (" + refillSiteFor(meta.company) + ").\n\nTetap simpan permintaan ini?")) return;
  }
+ if(!meta.handedBy){alert("Mohon isi nama pada kolom Permintaan Oleh.");$("rHandedBy").focus();return;}
+ if(!meta.handedSignature){alert("Mohon bubuhkan tanda tangan pada kolom Permintaan Oleh.");return;}
 
  const records = getRefillRecords();
  const newRec = {
@@ -4768,28 +4772,21 @@ function generateOfficialRefillFormHTML(rec){
    <table class="tbp-refill-sign-table">
     <thead>
      <tr>
-      <th style="width:33.33%">Diserahkan Oleh</th>
-      <th style="width:33.33%">Diterima Oleh</th>
-      <th style="width:33.34%">Disetujui Oleh</th>
+      <th style="width:50%">Permintaan Oleh</th>
+      <th style="width:50%">Persetujuan Oleh</th>
      </tr>
     </thead>
     <tbody>
      <tr>
       <td>
        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Diserahkan" style="max-height:62px;max-width:150px;">` : ""}
+        ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Permintaan" style="max-height:62px;max-width:150px;">` : ""}
        </div>
        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.handedBy || "")}</div>
       </td>
       <td>
        <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${safeDataImage(rec.receivedSignature) ? `<img src="${safeDataImage(rec.receivedSignature)}" alt="TTD Diterima" style="max-height:62px;max-width:150px;">` : ""}
-       </div>
-       <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.receivedBy || "")}</div>
-      </td>
-      <td>
-       <div style="height:66px;display:flex;align-items:center;justify-content:center;">
-        ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Disetujui" style="max-height:62px;max-width:150px;">` : ""}
+        ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Persetujuan" style="max-height:62px;max-width:150px;">` : ""}
        </div>
        <div style="font-weight:bold;font-size:10.5px;">${escapeHTML(rec.approvedBy || "")}</div>
       </td>
@@ -4924,8 +4921,8 @@ function renderRefillDashboard(){
     <div style="font-size:11.5px;color:var(--ink-light);margin-top:3px">${escapeHTML(previewNames || "-")}${escapeHTML(extraCount)}</div>
    </td>
    <td>
-    <div style="margin-bottom:3px">${rec.handedSignature ? `<span class="status-pill pill-approved">✓ Diserahkan: ${escapeHTML(rec.handedBy || "-")}</span>` : `<span class="status-pill pill-pending">Belum TTD Diserahkan</span>`}</div>
-    <div style="font-size:11px;color:var(--muted)">Diterima: ${escapeHTML(rec.receivedBy || "-")} ${rec.receivedSignature ? "✓" : ""} | Disetujui: ${escapeHTML(rec.approvedBy || "-")} ${rec.approvedSignature ? "✓" : ""}</div>
+    <div style="margin-bottom:3px">${rec.handedSignature ? `<span class="status-pill pill-approved">✓ Permintaan: ${escapeHTML(rec.handedBy || "-")}</span>` : `<span class="status-pill pill-pending">Belum TTD Permintaan</span>`}</div>
+    <div>${rec.approvedSignature ? `<span class="status-pill pill-approved">✓ Persetujuan: ${escapeHTML(rec.approvedBy || "-")}</span>` : `<span class="status-pill pill-pending">Menunggu Persetujuan</span>`}</div>
    </td>
    <td class="no-print">
     <div class="action-cell">
@@ -4967,20 +4964,15 @@ function viewRefillDetail(id){
     <tbody>${rowsHTML}</tbody>
    </table>
   </div>
-  <div class="grid-3">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
    <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diserahkan Oleh</div>
-    ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Diserahkan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Permintaan Oleh</div>
+    ${safeDataImage(rec.handedSignature) ? `<img src="${safeDataImage(rec.handedSignature)}" alt="TTD Permintaan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.handedBy || "-")}</div>
    </div>
    <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Diterima Oleh</div>
-    ${safeDataImage(rec.receivedSignature) ? `<img src="${safeDataImage(rec.receivedSignature)}" alt="TTD Diterima" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
-    <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.receivedBy || "-")}</div>
-   </div>
-   <div class="sig-box" style="text-align:center">
-    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Disetujui Oleh</div>
-    ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Disetujui" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
+    <div style="font-size:12px;font-weight:bold;color:var(--muted);margin-bottom:6px">Persetujuan Oleh</div>
+    ${safeDataImage(rec.approvedSignature) ? `<img src="${safeDataImage(rec.approvedSignature)}" alt="TTD Persetujuan" style="max-height:80px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;padding:3px">` : `<span style="color:var(--muted)">Belum bertanda tangan</span>`}
     <div style="font-size:12px;font-weight:bold;margin-top:4px">${escapeHTML(rec.approvedBy || "-")}</div>
    </div>
   </div>
@@ -5042,7 +5034,7 @@ function exportRefillRecordsCSV(){
   ["Tanggal Ekspor", today],
   ["Total Permintaan", records.length],
   [],
-  ["No", "Tanggal Permintaan", "Periode", "Perusahaan", "Lokasi Kotak P3K", "PIC", "Site", "Daftar Item Diminta", "Diserahkan Oleh", "Diterima Oleh", "Disetujui Oleh"],
+  ["No", "Tanggal Permintaan", "Periode", "Perusahaan", "Lokasi Kotak P3K", "PIC", "Site", "Daftar Item Diminta", "Permintaan Oleh", "Persetujuan Oleh"],
   ...records.map((r, i) => {
    const itemsSummary = (r.rows || [])
     .filter(it => it.name)
@@ -5058,7 +5050,6 @@ function exportRefillRecordsCSV(){
     refillSiteFor(r.company),
     itemsSummary,
     r.handedBy || "",
-    r.receivedBy || "",
     r.approvedBy || ""
    ];
   })
@@ -6360,10 +6351,10 @@ window.scShare=function(){var f=mk();if(!f)return;if(navigator.canShare&&navigat
 var o=window.switchTab;window.switchTab=function(id){o(id==='dashboard'?'wellness':id)};
 })();</script>
 <script>
-/* Permintaan isi ulang dari karyawan: tanpa TTD — TTD & persetujuan dilakukan MD di Dashboard */
+/* Permintaan isi ulang: karyawan menandatangani Permintaan Oleh; Persetujuan Oleh ditandatangani MD di Dashboard */
 (function(){var g=window.getRefillFormMeta;if(typeof g!=='function')return;
 window.getRefillFormMeta=function(){var m=g.apply(this,arguments);
- m.handedBy='';m.receivedBy='';m.approvedBy='';m.handedSignature='';m.receivedSignature='';m.approvedSignature='';return m};
+ m.receivedBy='';m.approvedBy='';m.receivedSignature='';m.approvedSignature='';return m};
 })();
 </script>
 <script>
@@ -6491,11 +6482,10 @@ function generateOfficialRefillFormHTML(rec){
   <div style="${base}${sans}width:85%;margin:40px auto 4px;text-align:right;font-size:11.5px;padding-right:22px;">${escapeHTML(site)}, ${date}</div>
   <table style="width:85%;margin:0 auto;border-collapse:collapse;table-layout:fixed;min-width:0;">
    <thead><tr>
-    <th style="${B}${base}${serif}width:33.33%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Diserahkan Oleh</th>
-    <th style="${B}${base}${serif}width:33.33%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Diterima Oleh</th>
-    <th style="${B}${base}${serif}width:33.34%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Disetujui Oleh</th>
+    <th style="${B}${base}${serif}width:50%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Permintaan Oleh</th>
+    <th style="${B}${base}${serif}width:50%;font-size:13px;font-weight:normal;text-align:center;padding:2px 4px;">Persetujuan Oleh</th>
    </tr></thead>
-   <tbody><tr>${sigCell(rec.handedSignature, rec.handedBy, "TTD Diserahkan")}${sigCell(rec.receivedSignature, rec.receivedBy, "TTD Diterima")}${sigCell(rec.approvedSignature, rec.approvedBy, "TTD Disetujui")}</tr></tbody>
+   <tbody><tr>${sigCell(rec.handedSignature, rec.handedBy, "TTD Permintaan")}${sigCell(rec.approvedSignature, rec.approvedBy, "TTD Persetujuan")}</tr></tbody>
   </table>
  </div>`;
 }
